@@ -247,24 +247,6 @@ export class CombatSystem {
     }
   }
 
-  processAdjacentAttacks() {
-    const { player } = this.state;
-    if (!player.isAlive) return;
-
-    const px = player.x;
-    const py = player.y;
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        if (dx === 0 && dy === 0) continue;
-        const enemy = this.getEnemyAt(px + dx, py + dy);
-        if (enemy?.isAlive) {
-          this.meleeAttack(enemy, player);
-          if (!player.isAlive) return;
-        }
-      }
-    }
-  }
-
   suicideExplosion(enemy: Enemy, player: Player) {
     if (player.fatalGuardTriggered) return;
     sound.play('player_hit');
@@ -312,7 +294,7 @@ export class CombatSystem {
     if (player.acquiredUpgrades.has('campo_pressurizado')) pd += 1;
     const px = player.x;
     const py = player.y;
-    const dirs: [number, number][] = [[0,-1],[0,1],[-1,0],[1,0]];
+    const dirs: [number, number][] = [[0,-1],[0,1],[-1,0],[1,0],[-1,-1],[1,-1],[-1,1],[1,1]];
     for (const [dx, dy] of dirs) {
       const e = this.getEnemyAt(px + dx, py + dy);
       if (e?.isAlive) {

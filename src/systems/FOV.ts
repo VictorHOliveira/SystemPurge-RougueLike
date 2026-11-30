@@ -11,6 +11,16 @@ export class FOVSystem {
   private radius: number;
   private currentMap: GameMap | null = null;
   private prevVisible = new Set<number>();
+  /**
+   * Quem precisa saber quando um tile entra/sai da visão (o RenderSystem, para redesenhá-lo).
+   * Usado sempre que compute() é chamado sem callback — ex.: altar, baú ou melhoria que
+   * aumenta a visão no meio do turno. Sem isso esses tiles ficavam sem renderizar.
+   */
+  private listener?: (x: number, y: number) => void;
+
+  setListener(fn: ((x: number, y: number) => void) | undefined): void {
+    this.listener = fn;
+  }
 
   constructor(radius: number = 8) {
     this.radius = radius;
@@ -26,6 +36,7 @@ export class FOVSystem {
 
   compute(map: GameMap, ox: number, oy: number, onVisibilityChange?: (x: number, y: number) => void): void {
     this.currentMap = map;
+    const notify = onVisibilityChange ?? this.listener;
 
     const nextVisible = new Set<number>();
     this.fov.compute(ox, oy, this.radius, (x, y, _r, visibility) => {
@@ -35,7 +46,7 @@ export class FOVSystem {
         if (!map.visible[y][x]) {
           map.visible[y][x] = true;
           map.explored[y][x] = true;
-          onVisibilityChange?.(x, y);
+          notify?.(x, y);
         }
       }
     });
@@ -46,7 +57,7 @@ export class FOVSystem {
       const y = Math.floor(key / MAP_W);
       if (map.visible[y][x]) {
         map.visible[y][x] = false;
-        onVisibilityChange?.(x, y);
+        notify?.(x, y);
       }
     }
 

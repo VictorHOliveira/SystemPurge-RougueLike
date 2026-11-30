@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { Enemy } from '../entities/Enemy';
-import { Player } from '../entities/Player';
+import { EnemyAI, type EnemyTurnHandlers } from '../systems/EnemyAI';
+import { Player, totalXpForLevel } from '../entities/Player';
 import { FOVSystem } from '../systems/FOV';
 import { RenderSystem } from '../systems/RenderSystem';
 import { CombatSystem } from '../systems/CombatSystem';
@@ -15,7 +16,7 @@ import { TileType } from '../data/tiles';
 import { version } from '../../package.json';
 import { trackEvent } from '../analytics';
 import { sound } from '../audio/SoundManager';
-import { MAP_W, MAP_H, TILE, MOVE_COOLDOWN_BASE, TWEEN_DURATION_BASE, isAdjacent } from '../constants';
+import { MAP_W, MAP_H, TILE, TRAP_DETECT_RADIUS } from '../constants';
 import { InputHandler } from './GameInput';
 import { RegistryKeys } from '../RegistryKeys';
 import { META_UPGRADES, CLASS_FLOOR_UNLOCK } from '../data/metaUpgrades';
@@ -43,8 +44,6 @@ export class GameScene extends Phaser.Scene {
 
   classId: string = 'limpador';
 
-  private occGrid: Uint8Array = new Uint8Array(MAP_H * MAP_W);
-  private occGridDirty: number[] = [];
 
   init(data?: { classId?: string; loadFromSave?: boolean }) {
     if (data?.classId) this.classId = data.classId;
@@ -61,6 +60,11 @@ export class GameScene extends Phaser.Scene {
       this.fullRestart();
     }
     this.inputHandler.initBindings();
+    this.inputHandler.clearQueuedMove();
+    this.renderSystem.applyCameraFollow();
+    // Recompensas (ex.: +visão) podem ter mudado o campo de visão durante a pausa.
+    this.renderSystem.redrawMap();
+    this.renderSystem.syncEntitySprites();
     this.syncStaticRegistry();
     this.syncRegistry();
   };
@@ -74,6 +78,7 @@ export class GameScene extends Phaser.Scene {
       turnSystem: null as any,
       messageLog: null as any,
       kills: 0,
+      eliteKills: 0,
       chests: new Map(),
       bossRoomIdx: -1,
       minibossRoomIdx: -1,
@@ -145,14 +150,7 @@ export class GameScene extends Phaser.Scene {
       this.generateFloor(true, startFloor);
 
       if (startFloor > 1) {
-        const p = this.state.player;
-        let xpTotal = 0;
-        let xpToNext = 20;
-        for (let lvl = 1; lvl < startFloor; lvl++) {
-          xpTotal += xpToNext;
-          xpToNext = Math.floor(xpToNext * 1.5);
-        }
-        p.addXp(xpTotal);
+        this.state.player.addXp(totalXpForLevel(startFloor));
       }
 
       this.applyMetaUpgrades();
@@ -179,42 +177,67 @@ export class GameScene extends Phaser.Scene {
 
   update(_time: number, delta: number) {
     if (this.shootCooldown > 0) this.shootCooldown -= delta;
+    // O intervalo entre passos corre também durante a animação: assim, segurando a
+    // seta, o próximo passo começa no mesmo frame em que o atual termina.
+    if (this.tempMoveCooldown > 0) this.tempMoveCooldown -= delta;
     if (!this.state.player) return;
+    this.renderSystem.followAttachments();
     if (this.isAnimating) return;
     this.inputHandler.handleMovement(delta);
   }
 
   endTurn() {
-    this.syncRegistry();
-    this.state.turnSystem.endPlayerTurn();
+    const s = this.state;
+    s.turnSystem.endPlayerTurn();
 
     this.combatSystem.processClassPressure();
 
-    this.state.fov.compute(this.state.map, this.state.player.x, this.state.player.y, (x, y) => this.renderSystem.onTileVisibilityChange(x, y));
+    s.fov.compute(s.map, s.player.x, s.player.y, (x, y) => this.renderSystem.onTileVisibilityChange(x, y));
+    this.detectNearbyTraps();
     this.markBossVisibleIfInSight(true);
 
-    this.combatSystem.processAdjacentAttacks();
-
-    if (!this.state.player.isAlive) {
-      this.handlePlayerDeath();
-      return;
-    }
-
-    this.processEnemyAI();
-
-    if (!this.state.player.isAlive) {
-      this.handlePlayerDeath();
-      return;
+    // Velocidade > 1×: algumas ações são "extras" e os inimigos não reagem a elas.
+    if (s.player.consumeFreeAction()) {
+      s.messageLog.add('» Ação extra! Os processos inimigos não reagiram.');
+    } else {
+      this.processEnemyAI();
+      if (!s.player.isAlive) {
+        this.handlePlayerDeath();
+        return;
+      }
     }
     this.rebuildSpatial();
 
-    this.state.turnSystem.reset();
+    s.turnSystem.reset();
 
-    this.state.player.processTurnEnd();
+    s.player.processTurnEnd();
+    if (!s.player.isAlive) {
+      this.handlePlayerDeath();
+      return;
+    }
 
     this.renderSystem.redrawMap();
     this.renderSystem.syncEntitySprites();
-    this.renderSystem.centerOnPlayer();
+    // A câmera não é mais recentralizada aqui: ela segue o sprite do jogador (startFollow).
+    // Sincroniza o HUD no FIM do turno, depois do dano inimigo, sangramento e regeneração.
+    this.syncRegistry();
+  }
+
+  /** Armadilhas ocultas próximas podem ser detectadas (chance maior com Blindagem de Trilha). */
+  private detectNearbyTraps() {
+    const { map, player, messageLog } = this.state;
+    const chance = Math.min(0.9, 0.35 + 0.15 * (player.acquiredUpgrades.get('trap_resistance') ?? 0));
+    for (let dy = -TRAP_DETECT_RADIUS; dy <= TRAP_DETECT_RADIUS; dy++) {
+      for (let dx = -TRAP_DETECT_RADIUS; dx <= TRAP_DETECT_RADIUS; dx++) {
+        const x = player.x + dx;
+        const y = player.y + dy;
+        if (!map.isInBounds(x, y) || map.tiles[y][x] !== TileType.TRAP) continue;
+        if (Math.random() >= chance) continue;
+        map.setTile(x, y, TileType.TRAP_REVEALED);
+        this.renderSystem.markDirty(x, y);
+        messageLog.add('Armadilha de dados detectada por perto.');
+      }
+    }
   }
 
   private markBossVisibleIfInSight(announce: boolean) {
@@ -248,6 +271,7 @@ export class GameScene extends Phaser.Scene {
       floor: this.state.player.floor,
       level: this.state.player.level,
       kills: this.state.kills,
+      eliteKills: this.state.eliteKills,
       name: this.state.player.name,
       classId: this.state.classId,
       bossKilled: this.state.bossKilled,
@@ -255,105 +279,47 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  private enemyIsWalkable = (x: number, y: number): boolean => {
-    return this.state.map.isWalkable(x, y);
-  };
-
-  private enemyIsOccupied = (x: number, y: number): boolean => {
-    if (this.state.player.x === x && this.state.player.y === y && this.state.player.isAlive) return true;
-    if (x >= 0 && x < MAP_W && y >= 0 && y < MAP_H && this.occGrid[y * MAP_W + x]) return true;
-    return false;
-  };
-
+  /** Reconstrói as grades de lookup de inimigos usadas por projéteis e combate. */
   private rebuildSpatial() {
-    for (let i = 0; i < this.occGridDirty.length; i++) {
-      this.occGrid[this.occGridDirty[i]] = 0;
-    }
-    this.occGridDirty.length = 0;
     this.projectileSystem.clearEnemyGrid();
     this.combatSystem.clearEnemyMap();
-    const { enemies, chests } = this.state;
+    const { enemies } = this.state;
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
       if (!e.isAlive) continue;
-      const pos = e.y * MAP_W + e.x;
-      this.occGrid[pos] = 1;
-      this.occGridDirty.push(pos);
       this.projectileSystem.setEnemy(e);
       this.combatSystem.addEnemy(e);
     }
-    for (const [key, opened] of chests) {
-      if (opened) continue;
-      const idx = key.indexOf(',');
-      const cx = parseInt(key.substring(0, idx), 10);
-      const cy = parseInt(key.substring(idx + 1), 10);
-      const pos = cy * MAP_W + cx;
-      this.occGrid[pos] = 1;
-      this.occGridDirty.push(pos);
-    }
   }
 
+
+  private enemyAI = new EnemyAI(MAP_W, MAP_H);
+
+  private enemyHandlers: EnemyTurnHandlers = {
+    melee: (enemy) => this.combatSystem.meleeAttack(enemy, this.state.player),
+    ranged: (enemy) => this.combatSystem.rangedAttack(enemy, this.state.player),
+    arm: (enemy) => {
+      this.state.messageLog.add(`${enemy.name} está criptografando tudo! Vai EXPLODIR no próximo turno.`);
+      sound.play('boss_appear');
+    },
+    explode: (enemy) => {
+      const player = this.state.player;
+      this.combatSystem.suicideExplosion(enemy, player);
+      if (player.isAlive && !enemy.isAlive) this.handleEnemyDeath(enemy);
+    },
+  };
+
   private processEnemyAI() {
-    if (!this.state.player.isAlive) return;
-
+    const { player, map, enemies, chests } = this.state;
+    if (!player.isAlive) return;
     this.combatSystem.processEnemyBleeds();
-
     this.rebuildSpatial();
-
-    const { player, map } = this.state;
-    const enemies = this.state.enemies;
-
-    for (let i = 0; i < enemies.length; i++) {
-      const enemy = enemies[i];
-      if (!enemy.isAlive) continue;
-      if (!player.isAlive) break;
-      if (isAdjacent(player.x, player.y, enemy.x, enemy.y)) {
-        if (enemy.behavior === 'suicide') {
-          this.combatSystem.suicideExplosion(enemy, player);
-          if (!player.isAlive) return;
-          this.handleEnemyDeath(enemy);
-        }
-        continue;
-      }
-
-      const canSeePlayer = map.visible[enemy.y]?.[enemy.x] ?? (Math.max(Math.abs(player.x - enemy.x), Math.abs(player.y - enemy.y)) <= 2);
-
-      const prevX = enemy.x;
-      const prevY = enemy.y;
-
-      enemy.takeTurn(
-        player.x,
-        player.y,
-        canSeePlayer,
-        this.enemyIsWalkable,
-        this.enemyIsOccupied,
-      );
-
-      const didMove = enemy.x !== prevX || enemy.y !== prevY;
-
-      if (isAdjacent(player.x, player.y, enemy.x, enemy.y)) {
-        if (enemy.behavior === 'suicide') {
-          this.combatSystem.suicideExplosion(enemy, player);
-          if (!player.isAlive) return;
-          this.handleEnemyDeath(enemy);
-          continue;
-        }
-        this.combatSystem.meleeAttack(enemy, player);
-        if (!player.isAlive) return;
-      } else if (!didMove && enemy.behavior === 'ranged' && canSeePlayer && enemy.isAlive) {
-        const dx = player.x - enemy.x;
-        const dy = player.y - enemy.y;
-        const dist = Math.max(Math.abs(dx), Math.abs(dy));
-        if (dist >= 2 && dist <= enemy.rangedRange) {
-          this.combatSystem.rangedAttack(enemy, player);
-          if (!player.isAlive) return;
-        }
-      }
-    }
+    this.enemyAI.runTurn(map, player, enemies, chests, this.enemyHandlers);
   }
 
   private handleEnemyDeath(enemy: Enemy) {
     this.state.kills++;
+    if (enemy.isElite) this.state.eliteKills++;
     const color = enemy.textureKey === 'enemy_boss' ? 0xffd700 : 0xff4444;
     this.renderSystem.spawnParticles(enemy.x, enemy.y, color, 8);
     this.renderSystem.spawnFx(enemy.x, enemy.y, 'fx_explosion', enemy.textureKey === 'enemy_boss' ? 64 : 48, 400);
@@ -416,6 +382,7 @@ export class GameScene extends Phaser.Scene {
 
     this.state.map = map;
     this.state.kills = data.game.kills;
+    this.state.eliteKills = data.game.eliteKills ?? 0;
     this.state.chests = restoreChests(data);
     this.state.bossRoomIdx = data.game.bossRoomIdx;
     this.state.minibossRoomIdx = data.game.minibossRoomIdx;
@@ -445,8 +412,13 @@ export class GameScene extends Phaser.Scene {
         splitOnDeath: eData.splitOnDeath,
         rangedRange: eData.rangedRange,
         fleeDistance: eData.fleeDistance,
+        speed: eData.speed,
+        tint: eData.tint,
       };
       const e = new Enemy(template, eData.x, eData.y);
+      e.armed = eData.armed ?? false;
+      e.alertTurns = eData.alertTurns ?? 0;
+      e.energy = eData.energy ?? 0;
       e.hp = eData.hp;
       e.maxHp = eData.maxHp;
       e.isElite = eData.isElite;
@@ -466,6 +438,7 @@ export class GameScene extends Phaser.Scene {
 
     this.renderSystem.createRenderObjects(p.classDef.textureKey);
     this.renderSystem.createEnemySprites();
+    this.state.fov.setListener((x, y) => this.renderSystem.onTileVisibilityChange(x, y));
     this.renderSystem.setBossFloorTheme(this.state.bossRoomIdx !== -1);
 
     this.state.fov.compute(this.state.map, p.x, p.y, (x, y) => this.renderSystem.onTileVisibilityChange(x, y));
@@ -489,12 +462,14 @@ export class GameScene extends Phaser.Scene {
 
   generateFloor(forceNewPlayer: boolean = false, startFloor: number = 0) {
     this.tempMoveCooldown = 0;
+    this.inputHandler?.clearQueuedMove();
     this.shootCooldown = 0;
     this.renderSystem.destroyAll();
     this.floorGenerator.generateFloor(forceNewPlayer, startFloor);
     this.renderSystem.createRenderObjects(this.state.player.classDef.textureKey);
     this.renderSystem.createEnemySprites();
     this.renderSystem.setBossFloorTheme(this.state.bossRoomIdx !== -1);
+    this.state.fov.setListener((x, y) => this.renderSystem.onTileVisibilityChange(x, y));
     this.projectileSystem.syncClassMode();
     this.rebuildSpatial();
     this.renderSystem.markAllDirty();
@@ -532,6 +507,9 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
+    // Ao descer a escada o HUD precisa refletir o novo andar imediatamente.
+    this.syncStaticRegistry();
+    this.syncRegistry();
     this.isAnimating = false;
   }
 
@@ -550,6 +528,7 @@ export class GameScene extends Phaser.Scene {
     this.isAnimating = false;
     this.state.enemyBleeds.clear();
     this.state.kills = 0;
+    this.state.eliteKills = 0;
     this.state.chests.clear();
     this.state.altarUsed = false;
     this.state.bossKilled = false;

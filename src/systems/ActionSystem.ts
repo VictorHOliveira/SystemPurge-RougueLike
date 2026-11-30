@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
+import { addImage, hasTex, setTex } from '../assets';
 import { GameState } from './GameState';
 import type { FOVSystem } from './FOV';
 import { Entity } from '../entities/Entity';
+import { TileType } from '../data/tiles';
 import { Enemy } from '../entities/Enemy';
-import { TILE, isAdjacent, HEALTH_PATCH_HEAL_PERCENT, BOSS_HEAL_PERCENT, OVERCLOCK_ATK_BONUS, OVERCLOCK_DURATION, DEFRAG_DEF_BONUS, DEFRAG_DURATION, NETWORK_PULSE_DMG, AOE_DAMAGE, DOT_RANGE, BLEED_DAMAGE } from '../constants';
+import { TILE, isAdjacent8, projectileFrame, HEALTH_PATCH_HEAL_PERCENT, BOSS_HEAL_PERCENT, OVERCLOCK_ATK_BONUS, OVERCLOCK_DURATION, DEFRAG_DEF_BONUS, DEFRAG_DURATION, NETWORK_PULSE_DMG, AOE_DAMAGE, DOT_RANGE, BLEED_DAMAGE } from '../constants';
 import { ALL_UPGRADES, rollRewards, type Upgrade, type RewardOption } from '../data/upgrades';
 import { ALL_ITEMS, type ItemDef } from '../data/items';
 import { sound } from '../audio/SoundManager';
@@ -90,7 +92,7 @@ export class ActionSystem {
       this.scene.tweens.killTweensOf(p);
       return p;
     }
-    const p = this.scene.add.image(0, 0, this.projectileTexture).setOrigin(0.5, 0.5).setDepth(15);
+    const p = addImage(this.scene, 0, 0, this.projectileTexture).setOrigin(0.5, 0.5).setDepth(15);
     this.projPool.push(p);
     this.projPoolIdx++;
     return p;
@@ -128,11 +130,13 @@ export class ActionSystem {
         for (let y = 0; y < map.height; y++) {
           for (let x = 0; x < map.width; x++) {
             map.explored[y][x] = true;
+            // O Packet Sniffer também expõe todas as armadilhas ocultas do andar.
+            if (map.tiles[y][x] === TileType.TRAP) map.setTile(x, y, TileType.TRAP_REVEALED);
           }
         }
         fov.compute(map, player.x, player.y);
         this.callbacks.onMapRevealed?.();
-        messageLog.add('Packet Sniffer: mapa do andar revelado.');
+        messageLog.add('Packet Sniffer: mapa e armadilhas do andar revelados.');
         showToast(this.scene, {
           title: 'MAPA DO ANDAR REVELADO',
           detail: `/system/${player.floor} — todo o mapa agora está visível`,
@@ -209,7 +213,7 @@ export class ActionSystem {
     let hitCount = 0;
     for (const e of enemies) {
       if (!e.isAlive) continue;
-      if (!isAdjacent(player.x, player.y, e.x, e.y)) continue;
+      if (!isAdjacent8(player.x, player.y, e.x, e.y)) continue;
       const defVal = player.classDef.ignoreDefense ? 0 : e.defense;
       const dmg = Math.max(1, player.effectiveAtk - defVal);
       e.takeDamage(dmg);
@@ -269,7 +273,9 @@ export class ActionSystem {
     let completed = 0;
     for (const shot of shots) {
       const proj = this.getProjImage();
-      proj.setTexture(this.projectileTexture);
+      const frame = projectileFrame(this.projectileTexture, shot.dir[0], shot.dir[1]);
+      setTex(proj, hasTex(this.scene, frame.key) ? frame.key : this.projectileTexture);
+      proj.setAngle(frame.angle);
       proj.setPosition(player.x * TILE + TILE / 2, player.y * TILE + TILE / 2);
       this.scene.tweens.add({
         targets: proj,
@@ -410,7 +416,7 @@ export class ActionSystem {
     let pushed = 0;
     for (const e of enemies) {
       if (!e.isAlive) continue;
-      if (!isAdjacent(player.x, player.y, e.x, e.y)) continue;
+      if (!isAdjacent8(player.x, player.y, e.x, e.y)) continue;
       const dx = Math.sign(e.x - player.x);
       const dy = Math.sign(e.y - player.y);
       const nx = e.x + dx;

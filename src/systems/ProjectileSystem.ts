@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
+import { addImage, hasTex, setTex } from '../assets';
 import { GameState } from './GameState';
-import { MAP_W, MAP_H, TILE } from '../constants';
+import { MAP_W, MAP_H, TILE, projectileFrame } from '../constants';
 import { TileType } from '../data/tiles';
 import { Enemy } from '../entities/Enemy';
 import { Entity } from '../entities/Entity';
@@ -39,7 +40,7 @@ export class ProjectileSystem {
       this.scene.tweens.killTweensOf(p);
       return p;
     }
-    const p = this.scene.add.image(0, 0, this.projectileTexture)
+    const p = addImage(this.scene, 0, 0, this.projectileTexture)
       .setOrigin(0.5, 0.5).setDepth(15);
     this.projPool.push(p);
     this.projPoolIdx++;
@@ -102,7 +103,10 @@ export class ProjectileSystem {
     const range = Math.ceil(player.projectileRange);
 
     const proj = this.getProjImage();
-    proj.setTexture(this.projectileTexture);
+    // Sprite virado para a direção do tiro (cima, baixo, esquerda ou direita).
+    const frame = projectileFrame(this.projectileTexture, dx, dy);
+    setTex(proj, hasTex(this.scene, frame.key) ? frame.key : this.projectileTexture);
+    proj.setAngle(frame.angle);
 
     if (pierce) {
       const enemiesHit: Enemy[] = [];

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { addImage } from '../assets';
 import { CLASSES } from '../data/classes';
 import { sound } from '../audio/SoundManager';
 import { FONT, COLORS } from '../theme';
@@ -46,7 +47,7 @@ export class ClassUnlockScene extends Phaser.Scene {
     }).setOrigin(0.5).setShadow(0, 0, COLORS.accent, 8, false, true);
 
     if (classInfo) {
-      this.add.image(512, 250, classInfo.textureKey).setScale(4);
+      addImage(this, 512, 250, classInfo.textureKey).setScale(4);
 
       this.add.text(512, 310, classInfo.name, {
         fontFamily: FONT,

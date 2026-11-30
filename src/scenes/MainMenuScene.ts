@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { addImage, hasTex } from '../assets';
 import { version } from '../../package.json';
 import { sound } from '../audio/SoundManager';
 import { FONT, COLORS, FONT_SIZES } from '../theme';
@@ -28,8 +29,8 @@ export class MainMenuScene extends Phaser.Scene {
     this.submenuGroup = undefined;
 
     this.cameras.main.setBackgroundColor('#000810');
-    if (this.textures.exists('ui_menu_bg')) {
-      this.add.image(512, 320, 'ui_menu_bg').setDisplaySize(1024, 640).setDepth(-10);
+    if (hasTex(this, 'ui_menu_bg')) {
+      addImage(this, 512, 320, 'ui_menu_bg').setDisplaySize(1024, 640).setDepth(-10);
       const panel = this.add.graphics().setDepth(-5);
       panel.fillStyle(0x000000, 0.95);
       panel.fillRoundedRect(212, 60, 600, 530, 8);

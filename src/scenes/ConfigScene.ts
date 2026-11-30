@@ -40,10 +40,11 @@ export class ConfigScene extends Phaser.Scene {
     div.lineStyle(1, 0x2a4a3a);
     div.lineBetween(310, 190, 714, 190);
 
-    this.addButton(512, 240, '[ Controles ]', COLORS.menuAccent, () => this.openKeybinds());
-    this.addButton(512, 300, '[ Áudio ]', COLORS.subtitle, () => this.openAudio());
+    this.addButton(512, 230, '[ Controles ]', COLORS.menuAccent, () => this.openKeybinds());
+    this.addButton(512, 280, '[ Áudio ]', COLORS.subtitle, () => this.openAudio());
+    this.addButton(512, 330, '[ Movimento ]', COLORS.subtitle, () => this.openMotion());
 
-    this.add.text(512, 370, 'ESC para voltar', {
+    this.add.text(512, 395, 'ESC para voltar', {
       fontFamily: FONT,
       fontSize: '12px',
       color: COLORS.dimText,
@@ -105,6 +106,11 @@ export class ConfigScene extends Phaser.Scene {
   private openAudio() {
     this.scene.sleep();
     this.scene.launch('Audio', { returnScene: 'Config' });
+  }
+
+  private openMotion() {
+    this.scene.sleep();
+    this.scene.launch('Motion', { returnScene: 'Config' });
   }
 
   private goBack() {

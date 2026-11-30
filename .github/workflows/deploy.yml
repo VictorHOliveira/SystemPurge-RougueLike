@@ -22,7 +22,10 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm install
+      # npm ci instala exatamente o package-lock.json (builds reproduzíveis).
+      - run: npm ci
+      # Testes rodam antes do build: se algum falhar, nada é publicado.
+      - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

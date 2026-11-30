@@ -13,12 +13,27 @@ interface QueueItem {
   data: ToastData;
 }
 
+/** Posição do aviso: canto inferior esquerdo, acima do minimapa (que começa em y=555). */
+const TOAST_LEFT = 8;
+const TOAST_Y = 525;
+
 const pending: QueueItem[] = [];
 let showing = false;
+let activeToast: { scene: Phaser.Scene; container: Phaser.GameObjects.Container } | null = null;
 
 export function showToast(scene: Phaser.Scene, data: ToastData): void {
   pending.push({ scene, data });
+  // Se a cena for encerrada com um aviso na tela (ex.: Game Over → menu), a fila
+  // não pode ficar travada esperando um tween que nunca termina.
+  scene.events.off('shutdown', onSceneShutdown);
+  scene.events.once('shutdown', onSceneShutdown);
   if (!showing) showNext();
+}
+
+function onSceneShutdown(this: void): void {
+  pending.length = 0;
+  activeToast = null;
+  showing = false;
 }
 
 function showNext(): void {
@@ -38,7 +53,11 @@ function showNext(): void {
   const tint = Phaser.Display.Color.HexStringToColor(color).color;
   const textW = Math.max(data.title.length, (data.detail ?? '').length);
   const w = Phaser.Math.Clamp(textW * 7 + 32, 220, 560);
-  const container = scene.add.container(320, 52).setScrollFactor(0).setDepth(1000).setAlpha(0);
+  // Canto inferior esquerdo da área de jogo, logo acima do minimapa: não cobre o
+  // topo/centro do mapa, onde ficam o personagem e os inimigos.
+  const x = TOAST_LEFT + w / 2;
+  const container = scene.add.container(x, TOAST_Y + 12).setScrollFactor(0).setDepth(1000).setAlpha(0);
+  activeToast = { scene, container };
   const bg = scene.add.graphics();
   bg.fillStyle(0x0a1a18, 0.96);
   bg.fillRoundedRect(-w / 2, -20, w, 40, 4);
@@ -64,19 +83,20 @@ function showNext(): void {
   scene.tweens.add({
     targets: container,
     alpha: 1,
-    y: 66,
+    y: TOAST_Y,
     duration: 180,
     ease: 'Quad.easeOut',
     onComplete: () => {
       scene.tweens.add({
         targets: container,
         alpha: 0,
-        y: 54,
+        y: TOAST_Y + 12,
         delay: data.duration ?? 1500,
         duration: 300,
         ease: 'Quad.easeIn',
         onComplete: () => {
           container.destroy();
+          activeToast = null;
           showNext();
         },
       });

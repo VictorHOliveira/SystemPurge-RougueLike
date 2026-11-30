@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { addImage, hasTex, setTex } from '../assets';
 import { version } from '../../package.json';
 import { ALL_ITEMS } from '../data/items';
 import { CLASSES } from '../data/classes';
@@ -64,6 +65,20 @@ export class HUDScene extends Phaser.Scene {
 
   private footerText!: Phaser.GameObjects.Text;
   private lastHudVersion = -1;
+  /** Teclas em cache: só são relidas do localStorage quando o HUD volta de uma pausa. */
+  private bindings!: Bindings;
+  // Assinaturas do conteúdo de cada painel: só redesenha o que realmente mudou.
+  private sigAbilities = '';
+  private sigUpgrades = '';
+  private sigLog = '';
+  private sigFooter = '';
+
+  private onResume = () => {
+    this.bindings = loadBindings();
+    this.lastHudVersion = -1;
+    this.sigAbilities = '';
+    this.sigFooter = '';
+  };
   private lowHpActive = false;
   private lowHpTween?: Phaser.Tweens.Tween;
 
@@ -72,6 +87,16 @@ export class HUDScene extends Phaser.Scene {
   }
 
   create() {
+    this.bindings = loadBindings();
+    this.lastHudVersion = -1;
+    this.sigAbilities = '';
+    this.sigUpgrades = '';
+    this.sigLog = '';
+    this.sigFooter = '';
+    this.events.off('resume', this.onResume, this);
+    this.events.off('wake', this.onResume, this);
+    this.events.on('resume', this.onResume, this);
+    this.events.on('wake', this.onResume, this);
     this.lowHpActive = false;
     this.lowHpTween = undefined;
     this.abilTexts = [];
@@ -110,9 +135,9 @@ export class HUDScene extends Phaser.Scene {
   }
 
   private addPanelFrame(y: number, h: number) {
-    if (!this.textures.exists('ui_panel_frame')) return;
+    if (!hasTex(this, 'ui_panel_frame')) return;
     const b = 3;
-    this.add.image(HUD_X + 4 + (PANEL_W - 8) / 2, y + h / 2, 'ui_panel_frame')
+    addImage(this, HUD_X + 4 + (PANEL_W - 8) / 2, y + h / 2, 'ui_panel_frame')
       .setDisplaySize(PANEL_W - 8 + b * 2, h + b * 2);
   }
 
@@ -183,7 +208,7 @@ export class HUDScene extends Phaser.Scene {
       'status_regen', 'status_overclock', 'status_defrag', 'status_reflect',
     ];
     this.statusIcons = statusKeys.map((key, i) =>
-      this.add.image(780 + i * 18, y + 80, key).setDisplaySize(14, 14).setVisible(false),
+      addImage(this, 780 + i * 18, y + 80, key).setDisplaySize(14, 14).setVisible(false),
     );
   }
 
@@ -204,7 +229,7 @@ export class HUDScene extends Phaser.Scene {
 
     const maxAbilityWidth = 817 - cx - 4;
     for (let i = 0; i < 3; i++) {
-      this.abilIcons.push(this.add.image(cx, 0, 'ability_varredura').setDisplaySize(16, 16).setVisible(false));
+      this.abilIcons.push(addImage(this, cx, 0, 'ability_varredura').setDisplaySize(16, 16).setVisible(false));
       this.abilTexts.push(this.add.text(cx + 18, 0, '', {
         fontFamily: FONT,
         fontSize: FONT_SIZES.ability,
@@ -227,7 +252,7 @@ export class HUDScene extends Phaser.Scene {
 
     const maxItemWidth = RIGHT - 825 - 4;
     for (let i = 0; i < 6; i++) {
-      this.invIcons.push(this.add.image(827, 0, 'item_health_patch').setDisplaySize(16, 16).setVisible(false));
+      this.invIcons.push(addImage(this, 827, 0, 'item_health_patch').setDisplaySize(16, 16).setVisible(false));
       this.invTexts.push(this.add.text(825 + 18, 0, '', {
         fontFamily: FONT,
         fontSize: FONT_SIZES.ability,
@@ -342,7 +367,7 @@ export class HUDScene extends Phaser.Scene {
     const bossVisible = (this.registry.get(R.bossVisible) as boolean) ?? false;
 
     const className = CLASS_NAMES[classId] ?? classId;
-    const b = loadBindings();
+    const b = this.bindings;
 
     this.updatePanel1({ name, level, floor, className, bleedTicks, defenseBuff, hasFatalGuard, hasDodge, hasRegen, reflectBuff, tempAtk, tempAtkMultiplier, tempAtkCharges, shieldCharges, tempDef: (this.registry.get(R.tempDefBonus) as number) ?? 0, hp, maxHp, xp, xpN, kills, atk, def, baseFov, bonusFov, moveSpeed, bossAlive, bossVisible });
 
@@ -424,14 +449,9 @@ export class HUDScene extends Phaser.Scene {
     b: Bindings,
   ) {
     const p2y = 112;
-    const p2h = 160;
-    this.panel2.clear();
-    this.panelRect(this.panel2, p2y, p2h);
-    this.panel2.lineStyle(1, 0x1a3a2a);
-    this.panel2.lineBetween(817, p2y + 4, 817, p2y + p2h - 4);
-
-    this.abilTitle.setY(p2y + 4);
-    this.itemTitle.setY(p2y + 4);
+    const sig = `${abilities.map(a => a.id).join(',')}|${cooldowns.join(',')}|${inventory.join(',')}|${unlockedSlots}|${effectiveAtk}|${hp}|${maxHp}|${abilKeys.join(',')}`;
+    if (sig === this.sigAbilities) return;
+    this.sigAbilities = sig;
 
     const abilX = HUD_X + 14;
     let curY = p2y + 22;
@@ -448,7 +468,7 @@ export class HUDScene extends Phaser.Scene {
         this.abilTexts[i].setPosition(abilX + 18, curY);
         this.abilTexts[i].setVisible(true);
         if (a.icon) {
-          this.abilIcons[i].setTexture(a.icon);
+          setTex(this.abilIcons[i], a.icon);
           this.abilIcons[i].setPosition(abilX, curY + 1);
           this.abilIcons[i].setVisible(true);
         } else {
@@ -484,7 +504,7 @@ export class HUDScene extends Phaser.Scene {
         this.invTexts[i].setColor(COLORS.gold);
         const icon = id ? ITEM_ICONS[id] : undefined;
         if (icon) {
-          this.invIcons[i].setTexture(icon);
+          setTex(this.invIcons[i], icon);
           this.invIcons[i].setPosition(itemX + 2, curY + 1);
           this.invIcons[i].setVisible(true);
         } else {
@@ -498,10 +518,10 @@ export class HUDScene extends Phaser.Scene {
   }
 
   private updatePanel4(upgradesMap: Map<string, number>) {
-    const p3y = 278;
-    this.panel3.clear();
-    this.panelRect(this.panel3, p3y, 190);
-    this.upgradeTitle.setY(p3y + 4);
+    let sig = '';
+    for (const [id, lvl] of upgradesMap) sig += `${id}:${lvl};`;
+    if (sig === this.sigUpgrades) return;
+    this.sigUpgrades = sig;
 
     const entries: string[] = [];
     for (const [id, lvl] of upgradesMap) {
@@ -525,10 +545,9 @@ export class HUDScene extends Phaser.Scene {
 
   private updatePanel5(msgs: string[]) {
     const p4y = 474;
-    const p4h = 130;
-    this.panel4.clear();
-    this.panelRect(this.panel4, p4y, p4h);
-    this.logHeader.setY(p4y + 4);
+    const sig = msgs.join('\n');
+    if (sig === this.sigLog) return;
+    this.sigLog = sig;
 
     const logStartY = p4y + 20;
     const lineH = 13;
@@ -562,6 +581,9 @@ export class HUDScene extends Phaser.Scene {
     const inv3 = displayKey(b.item_3);
     const inv4 = displayKey(b.item_4);
     const inv5 = displayKey(b.item_5);
+    const sig = `${abil0}${abil1}${abil2}${inv0}${inv1}${inv2}${inv3}${inv4}${inv5}`;
+    if (sig === this.sigFooter) return;
+    this.sigFooter = sig;
     this.footerText.setText(`System Purge v${version}    [${abil0}/${abil1}/${abil2}] Hab  [${inv0}-${inv1}-${inv2}-${inv3}-${inv4}-${inv5}] Usar`);
   }
 

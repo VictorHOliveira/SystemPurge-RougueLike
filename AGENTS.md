@@ -2,7 +2,7 @@
 
 ## Visão Geral
 Roguelike turn-based com tema de computador/vírus em web (Phaser 3 + TypeScript + rot.js). O jogador é `process.exe` e limpa diretórios (andares) infestados de malware.
-- **Versão**: 0.4.0
+- **Versão**: 0.5.0
 - **Canvas**: 1024×640 (640 game + 384 painel direito HUD)
 - **Tile**: 32×32 pixels
 - **Mapa**: 60×40 tiles
@@ -15,7 +15,7 @@ Roguelike turn-based com tema de computador/vírus em web (Phaser 3 + TypeScript
 - **Mapa**: rot.js v2.2 (Map.Digger)
 - **FOV**: rot.js FOV.PreciseShadowcasting
 - **Bundler**: Vite 5.4+
-- **Testes**: Vitest v4 (156 testes)
+- **Testes**: Vitest v4 (195 testes)
 - **Build**: `tsc && vite build` | Dev: `vite` | Test: `vitest run`
 
 ## Estrutura de Arquivos
@@ -26,14 +26,18 @@ Roguelike turn-based com tema de computador/vírus em web (Phaser 3 + TypeScript
 ├── tsconfig.json / vite.config.ts
 ├── .github/workflows/deploy.yml
 ├── AGENTS.md
-├── public/sprites/{tiles/,entities/}
+├── assets/sprites/           — PNGs-fonte (não vão para o build)
+├── assets/atlas-manifest.json — chave → PNG do atlas
+├── scripts/build-atlas.mjs  — `npm run atlas` gera public/atlas/
+├── public/atlas/             — atlas.png + atlas.json (sprites pequenos)
+├── public/ui/                — imagens grandes de UI em WebP
 └── src/
     ├── main.ts              — Config Phaser (1024×640, 12 cenas)
     ├── theme.ts             — FONT (Consolas), COLORS, FONT_SIZES
     ├── RegistryKeys.ts      — Chaves do registry para HUD
     ├── constants.ts         — MAP_W/MAP_H/TILE, constantes de combate
     ├── data/
-    │   ├── tiles.ts         — TileType enum (WALL/FLOOR/STAIRS/TRAP/ALTAR/BURNED)
+    │   ├── tiles.ts         — TileType enum (WALL/FLOOR/STAIRS/TRAP/ALTAR/BURNED/TRAP_REVEALED)
     │   ├── enemies.ts       — 6 templates + boss + miniboss + fragment
     │   ├── classes.ts       — 4 classes jogáveis com habilidades
     │   ├── upgrades.ts      — 30 upgrades (ALL_UPGRADES), rollUpgrades/rollRewards
@@ -44,19 +48,20 @@ Roguelike turn-based com tema de computador/vírus em web (Phaser 3 + TypeScript
     ├── entities/
     │   ├── Entity.ts        — Classe base (hp/maxHp/atk/def/takeDamage/heal)
     │   ├── Player.ts        — Stats, applyUpgrade, turn end (regen/bleed), inventory
-    │   └── Enemy.ts         — AI: melee/ranged/suicide/splitter, moveToward/wander
+    │   └── Enemy.ts         — Decisão de movimento (approach/flee/wander), velocidade, alerta, makeElite
     ├── systems/
     │   ├── GameState.ts     — Interface do estado global
     │   ├── TurnSystem.ts    — PLAYER → ENEMY → DONE
     │   ├── FOV.ts           — rot.js PreciseShadowcasting
     │   ├── MapGen.ts        — Digger + leaf rooms + pruneDeadEnds
     │   ├── FloorGenerator.ts— Geração de andar, spawn inimigos/boss/baús/armadilhas/altar
-    │   ├── RenderSystem.ts  — RenderTexture, dirty tiles, minimap, entity sprites, HP bars
+    │   ├── EnemyAI.ts       — Turno inimigo sem Phaser: ocupação, mapa de distâncias (BFS), linha de tiro
+    │   ├── RenderSystem.ts  — RenderTexture (batchDraw), dirty tiles, minimap, sprites, HP bars, pools de FX
     │   ├── CombatSystem.ts  — Melee, projétil, dodge, reflect, life steal, bleed, fatal guard
     │   ├── ProjectileSystem.ts — Raycast + tween de projéteis
     │   └── ActionSystem.ts  — Habilidades (aoe, barrage, buffs, heal, shield, knockback, etc.)
     ├── scenes/
-    │   ├── BootScene.ts     — Carrega PNGs, gera chests procedural
+    │   ├── BootScene.ts     — Carrega o atlas + imagens WebP de UI
     │   ├── MainMenuScene.ts — Menu inicial com boot log, SOBRE, Comandos, Loja
     │   ├── ClassSelectScene.ts — Seleção de classe (grid de cards)
     │   ├── GameScene.ts     — Loop principal, input, turnos, death/unlock handling
@@ -75,7 +80,7 @@ Roguelike turn-based com tema de computador/vírus em web (Phaser 3 + TypeScript
 ## Cenas (Scenes)
 
 ### BootScene
-- `preload()`: Carrega PNGs de `public/sprites/tiles/` e `entities/`.
+- `preload()`: Carrega `atlas/atlas.png` (sprites pequenos) e as imagens WebP de `ui/`. Use `addImage`/`setTex`/`hasTex` de `src/assets.ts`.
 - `create()`: Gera texturas de baú proceduralmente.
 - Inicia `MainMenuScene`.
 
@@ -93,7 +98,7 @@ Roguelike turn-based com tema de computador/vírus em web (Phaser 3 + TypeScript
 - `create()`: Gera andar, configura câmera (640×640), input, HUD, meta upgrades, habilidades ativas.
 - `update()`: Movement cooldown delta-based.
 - `generateFloor()`: Gera mapa, spawna inimigos (comuns, mini-chefe a cada 3 andares, chefe a cada 10), baús (80%), armadilhas, altar.
-- `endTurn()`: Processa pressão de classe → FOV → ataques adjacentes → AI inimiga → bleeds → turno jogador.
+- `endTurn()`: Pressão de classe → FOV → detecção de armadilhas → (se não for ação extra) sangramento + EnemyAI → turno jogador → render → `syncRegistry()` (HUD sempre no fim do turno).
 - Sistema de unlock automático de classes ao atingir andares específicos.
 - Habilidades ativas carregadas do meta save (limite: 2 para maioria, 1 para Daemon).
 
@@ -171,7 +176,7 @@ Limite: 2 ativas (1 para Daemon). Slot R.
 ## Itens (5)
 | Item | Efeito |
 |------|--------|
-| Patch de Saúde | Cura 15 HP |
+| Patch de Saúde | Cura 25% do HP máximo |
 | Pulso de Rede | 6 dano a todos no FOV |
 | Packet Sniffer | Revela o andar |
 | Overclock Inject | ATQ +5 por 5 ataques |
@@ -193,7 +198,7 @@ Slots de inventário: 2 base + até 4 via Mochila Extra (meta upgrade). Teclas 1
 - Algoritmo de Compressão: HP max +2 por nível do jogador
 
 ### Passivas
-- Velocidade: 2.0×/2.5×/3.0× (max 3)
+- Velocidade: +0,2× por nível (max 3). Acima de 1× gera ações extras sem reação inimiga (`Player.consumeFreeAction`).
 - Dreno de Vida: 50% chance cura 2/4/8 (max 3)
 - Escudo de Rede: Reflect 15%/30%/50% (max 3)
 - Limpador de Registro: 15% dodge
@@ -225,10 +230,10 @@ Custo = costBase × (level + 1). Bits ganhos: 10/andar + 2/abate + 50/boss.
 | admin.exe (miniboss) | 18 | 5 | 2 | melee | 3 |
 | rootkit.exe (boss) | 30 | 5 | 2 | melee | 10 |
 
-Escalabilidade: floorMult = 1 + (floor-1) * 0.075. Inimigos comuns ganham HP/ATQ/DEF extras baseados no andar. Elite (15%): 1.5× HP, 1.3× ATK, 1.2× DEF.
+Escalabilidade: floorMult = 1 + (floor-1) * 0.075. Inimigos comuns ganham HP/ATQ/DEF extras baseados no andar. Elite (15%): 1.5× HP, 1.3× ATK, 1.2× DEF, XP ×2, sufixo [ELITE], aura dourada (`fx_glow` tingido), +5 bits.
 
 ## Sistema de Progressão
-- **XP**: Nível base 20, multiplica 1.5× por nível. Level up: HP+8, ATK+2, DEF+1 (não cura).
+- **XP**: Nível base 20, multiplica 1.5× até o nível 6 e 1.2× depois (`nextXpRequirement`). Level up: HP+8, ATK+2, DEF+1 (não cura).
 - **Andar**: Boss a cada 10 andares, miniboss a cada 3, escadas trancadas até boss morrer.
 - **Baús**: 80% chance por andar (não boss), 1 upgrade (modo reveal).
 - **Altar**: Sala especial com BURNED tile (não em andar de boss).
@@ -279,7 +284,7 @@ Todas as teclas são rebindáveis via KeyBindScene (localStorage).
 - `RegistryKeys` centraliza todas as chaves.
 - `hudVersion` incrementa a cada sync para evitar redraws desnecessários.
 
-## Testes (156 testes, Vitest)
+## Testes (195 testes, Vitest)
 - Cobertura: Player, Enemy, Entity, upgrades (rollUpgrades/rollRewards), classes, enemies, keybindings, tiles, TurnSystem, MessageLog, metaSave, metaUpgrades, constants.
 - Testes de shuffle usam Fisher-Yates (não sort-based).
 
@@ -287,7 +292,25 @@ Todas as teclas são rebindáveis via KeyBindScene (localStorage).
 - **PT-BR**: Todo texto jogável em português. Identificadores internos em inglês.
 - **Nomenclatura**: Arquivos PascalCase para classes, camelCase para funções/variáveis.
 - **Sem comentários**: Código sem comentários explicativos.
-- **Sprites**: PNGs carregados no BootScene. Baús gerados proceduralmente.
+- **Sprites**: atlas único gerado por `npm run atlas` a partir de `assets/sprites/` + `assets/atlas-manifest.json`.
 
 ## Cheat Codes
 - Menu SOBRE → seção Cheats (em desenvolvimento).
+
+## Regras de turno (v0.5.0)
+- Contato em 8 direções para todos (`isAdjacent8`/`chebyshev`).
+- Cada inimigo, por ação, OU ataca OU se move. Velocidade do inimigo (`speed`) define ações por turno (keylogger 1.5, firmware 0.5).
+- `EnemyAI` atualiza a ocupação a cada movimento (nunca dois inimigos no mesmo tile) e usa um mapa de distâncias BFS calculado uma vez por turno.
+- Inimigos lembram do jogador por `ENEMY_ALERT_MEMORY` turnos; a até 2 tiles percebem o jogador mesmo sem visão.
+- Ranged: aproxima-se até ter alcance e linha de tiro (Bresenham); foge abaixo de `fleeDistance`.
+- Ransomware: ao entrar em contato fica `armed` (tint + aura vermelha pulsando) e explode na ação seguinte.
+- Auras especiais: `RenderSystem.setSpecialAura` com `AURA_STYLES` (elite/armed); textura `fx_glow` gerada no BootScene.
+- Armadilhas: `TRAP` oculta → `TRAP_REVEALED` quando detectada (35% + 15%/nível de Blindagem de Trilha por turno, raio 1) ou com Packet Sniffer.
+
+## Movimento suave
+- Câmera: `RenderSystem.applyCameraFollow()` usa `startFollow(sprite do jogador, roundPixels, lerp)`; `centerOnPlayer()` só centraliza na hora (início de andar/save). `endTurn` não move mais a câmera.
+- Passo do jogador: tween de 0→1 com duração = intervalo entre passos (`MOVE_COOLDOWN_BASE / velocidade`), posição aplicada em `onUpdate` (+ arco de 2 px se `stepBob`).
+- `GameScene.update` desconta o intervalo também durante a animação; `InputHandler.queuedDir` guarda toques novos (ignora `e.repeat`).
+- Inimigos: tween de `ENEMY_SLIDE_MS` quando estavam visíveis antes e depois; barras de vida (desenhadas em coordenadas locais), auras e rótulos seguem o sprite via `followAttachments()` a cada frame.
+- Configuração em `utils/motionSave.ts` (`systempurge_motion`) e `scenes/MotionScene.ts` (Configurações → Movimento).
+

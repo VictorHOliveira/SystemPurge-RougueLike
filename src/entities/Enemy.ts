@@ -1,7 +1,24 @@
 import { Entity } from './Entity';
 import { EnemyTemplate, type EnemyBehavior } from '../data/enemies';
+import { ENEMY_ALERT_MEMORY } from '../constants';
 
 let nextId = 1;
+
+type Walkable = (x: number, y: number) => boolean;
+type Occupied = (x: number, y: number) => boolean;
+
+/**
+ * Informações opcionais que o GameScene calcula uma vez por turno e repassa à IA.
+ * Sem contexto (ex.: testes unitários) a IA usa o movimento guloso antigo.
+ */
+export interface EnemyAIContext {
+  /** Próximo passo rumo ao jogador pelo mapa de distâncias (null = sem caminho livre). */
+  stepToward?: (x: number, y: number) => [number, number] | null;
+  /** Próximo passo para longe do jogador pelo mapa de distâncias. */
+  stepAway?: (x: number, y: number) => [number, number] | null;
+  /** Linha de tiro livre até o jogador (usado por inimigos à distância). */
+  hasLineOfSight?: boolean;
+}
 
 export class Enemy extends Entity {
   readonly isEnemy = true as const;
@@ -14,6 +31,15 @@ export class Enemy extends Entity {
   skipNextTurn: boolean = false;
   rangedRange: number;
   fleeDistance: number;
+  /** Ações por turno (1 = normal, 1.5 = age 3 vezes a cada 2 turnos, 0.5 = turno sim, turno não). */
+  speed: number;
+  energy: number = 0;
+  /** Turnos restantes de perseguição depois de perder o jogador de vista. */
+  alertTurns: number = 0;
+  /** Ransomware: carregou a explosão no turno anterior e explode no próximo contato. */
+  armed: boolean = false;
+  /** Tint opcional do template (variações que reaproveitam sprites). */
+  tint?: number;
 
   constructor(template: EnemyTemplate, x: number, y: number) {
     super(
@@ -31,14 +57,28 @@ export class Enemy extends Entity {
     this.splitOnDeath = template.splitOnDeath;
     this.rangedRange = template.rangedRange ?? 5;
     this.fleeDistance = template.fleeDistance ?? 3;
+    this.speed = template.speed ?? 1;
+    this.tint = template.tint;
+  }
+
+  /** Quantas ações o inimigo faz neste turno, segundo a velocidade dele. */
+  actionsThisTurn(): number {
+    this.energy += this.speed;
+    let n = 0;
+    while (this.energy >= 1) {
+      this.energy -= 1;
+      n++;
+    }
+    return n;
   }
 
   takeTurn(
     playerX: number,
     playerY: number,
     canSeePlayer: boolean,
-    isWalkable: (x: number, y: number) => boolean,
-    isOccupied: (x: number, y: number) => boolean,
+    isWalkable: Walkable,
+    isOccupied: Occupied,
+    ctx: EnemyAIContext = {},
   ): void {
     if (this.skipNextTurn) {
       this.skipNextTurn = false;
@@ -47,87 +87,82 @@ export class Enemy extends Entity {
     this.targetX = playerX;
     this.targetY = playerY;
 
-    if (this.behavior === 'ranged') {
-      this.rangedTurn(playerX, playerY, canSeePlayer, isWalkable, isOccupied);
-      return;
-    }
-    if (this.behavior === 'suicide') {
-      this.suicideTurn(playerX, playerY, canSeePlayer, isWalkable, isOccupied);
-      return;
-    }
-    this.defaultTurn(canSeePlayer, isWalkable, isOccupied);
-  }
+    const tracking = canSeePlayer || this.alertTurns > 0;
+    if (canSeePlayer) this.alertTurns = ENEMY_ALERT_MEMORY;
+    else if (this.alertTurns > 0) this.alertTurns--;
 
-  private defaultTurn(
-    canSeePlayer: boolean,
-    isWalkable: (x: number, y: number) => boolean,
-    isOccupied: (x: number, y: number) => boolean,
-  ): void {
-    if (!canSeePlayer) {
+    if (!tracking) {
       this.wander(isWalkable, isOccupied);
       return;
     }
-    this.moveToward(isWalkable, isOccupied);
+
+    if (this.behavior === 'ranged') {
+      this.rangedTurn(playerX, playerY, canSeePlayer, isWalkable, isOccupied, ctx);
+      return;
+    }
+    this.approach(isWalkable, isOccupied, ctx);
   }
 
   private rangedTurn(
     playerX: number,
     playerY: number,
     canSeePlayer: boolean,
-    isWalkable: (x: number, y: number) => boolean,
-    isOccupied: (x: number, y: number) => boolean,
+    isWalkable: Walkable,
+    isOccupied: Occupied,
+    ctx: EnemyAIContext,
   ): void {
-    if (!canSeePlayer) {
-      this.wander(isWalkable, isOccupied);
-      return;
-    }
     const dx = playerX - this.x;
     const dy = playerY - this.y;
     const dist = Math.max(Math.abs(dx), Math.abs(dy));
 
     if (dist < this.fleeDistance) {
-      const moveDx = Math.sign(dx) * -1;
-      const moveDy = Math.sign(dy) * -1;
-      const nx = this.x + moveDx;
-      const ny = this.y + moveDy;
+      this.flee(dx, dy, isWalkable, isOccupied, ctx);
+      return;
+    }
+
+    // Fora de alcance, sem visão ou sem linha de tiro: aproxima-se até poder atirar.
+    if (dist > this.rangedRange || !canSeePlayer || ctx.hasLineOfSight === false) {
+      this.approach(isWalkable, isOccupied, ctx);
+    }
+    // Caso contrário fica parado: o GameScene resolve o disparo.
+  }
+
+  private flee(dx: number, dy: number, isWalkable: Walkable, isOccupied: Occupied, ctx: EnemyAIContext): void {
+    const moveDx = Math.sign(dx) * -1;
+    const moveDy = Math.sign(dy) * -1;
+    const candidates: [number, number][] = [[moveDx, moveDy]];
+    if (moveDx !== 0) candidates.push([moveDx, 0]);
+    if (moveDy !== 0) candidates.push([0, moveDy]);
+    for (const [mx, my] of candidates) {
+      const nx = this.x + mx;
+      const ny = this.y + my;
       if (isWalkable(nx, ny) && !isOccupied(nx, ny)) {
         this.x = nx;
         this.y = ny;
         return;
       }
-      const moves: [number, number][] = [];
-      if (moveDx !== 0) moves.push([moveDx, 0]);
-      if (moveDy !== 0) moves.push([0, moveDy]);
-      for (const [mx, my] of moves) {
-        const nnx = this.x + mx;
-        const nny = this.y + my;
-        if (isWalkable(nnx, nny) && !isOccupied(nnx, nny)) {
-          this.x = nnx;
-          this.y = nny;
-          return;
-        }
-      }
+    }
+    // Encurralado na direção oposta: tenta qualquer passo que aumente a distância real.
+    const step = ctx.stepAway?.(this.x, this.y);
+    if (step && isWalkable(step[0], step[1]) && !isOccupied(step[0], step[1])) {
+      this.x = step[0];
+      this.y = step[1];
     }
   }
 
-  private suicideTurn(
-    playerX: number,
-    playerY: number,
-    canSeePlayer: boolean,
-    isWalkable: (x: number, y: number) => boolean,
-    isOccupied: (x: number, y: number) => boolean,
-  ): void {
-    if (!canSeePlayer) {
-      this.wander(isWalkable, isOccupied);
-      return;
+  private approach(isWalkable: Walkable, isOccupied: Occupied, ctx: EnemyAIContext): void {
+    if (ctx.stepToward) {
+      const step = ctx.stepToward(this.x, this.y);
+      if (step && isWalkable(step[0], step[1]) && !isOccupied(step[0], step[1])) {
+        this.x = step[0];
+        this.y = step[1];
+        return;
+      }
     }
     this.moveToward(isWalkable, isOccupied);
   }
 
-  private moveToward(
-    isWalkable: (x: number, y: number) => boolean,
-    isOccupied: (x: number, y: number) => boolean,
-  ): void {
+  private moveToward(isWalkable: Walkable, isOccupied: Occupied): void {
     const tx = this.targetX;
     const ty = this.targetY;
     const dx = Math.sign(tx - this.x);
@@ -157,10 +192,7 @@ export class Enemy extends Entity {
     this.targetY = y;
   }
 
-  private wander(
-    isWalkable: (x: number, y: number) => boolean,
-    isOccupied: (x: number, y: number) => boolean,
-  ): void {
+  private wander(isWalkable: Walkable, isOccupied: Occupied): void {
     const dirs: [number, number][] = [
       [0, -1], [0, 1], [-1, 0], [1, 0],
     ];
@@ -178,4 +210,15 @@ export class Enemy extends Entity {
       }
     }
   }
+}
+
+/** Promove um inimigo comum a elite: mais forte, destacado na tela e com XP em dobro. */
+export function makeElite(e: Enemy): void {
+  e.isElite = true;
+  e.name = `${e.name} [ELITE]`;
+  e.maxHp = Math.ceil(e.maxHp * 1.5);
+  e.hp = e.maxHp;
+  e.attack = Math.ceil(e.attack * 1.3);
+  e.defense = Math.ceil(e.defense * 1.2);
+  e.xpValue = Math.ceil(e.xpValue * 2);
 }

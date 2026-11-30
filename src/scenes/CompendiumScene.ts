@@ -278,7 +278,9 @@ export class CompendiumScene extends Phaser.Scene {
     lines.push(hdrRow(cols)); acc.push(null);
     lines.push(sepRow(cols)); acc.push(null);
     for (const e of ENEMY_TEMPLATES) {
-      const bh = BEHAVIOR_LABEL[e.behavior] ?? e.behavior;
+      let bh = BEHAVIOR_LABEL[e.behavior] ?? e.behavior;
+      if ((e.speed ?? 1) > 1) bh = `${bh.split(' ')[0]} (rápido)`;
+      else if ((e.speed ?? 1) < 1) bh = `${bh.split(' ')[0]} (lento)`;
       lines.push(fmtRow([e.name, `${e.hp}`, `${e.attack}`, `${e.defense}`, bh, `${e.minFloor}`], cols));
       acc.push({ prefixChars: col1EndPixel, prefixColor: COLORS.error });
     }

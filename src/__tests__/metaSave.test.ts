@@ -66,3 +66,10 @@ describe('saveMeta / loadMeta', () => {
     expect(loaded.unlocks.ping_sniper).toBe(true);
   });
 });
+
+describe('bits por elite', async () => {
+  const { BITS_PER_ELITE } = await import('../utils/metaSave');
+  it('cada elite abatido soma bits extras', () => {
+    expect(calcBitsEarned(5, 10, false, 3) - calcBitsEarned(5, 10, false)).toBe(3 * BITS_PER_ELITE);
+  });
+});

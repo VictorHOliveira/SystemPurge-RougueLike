@@ -39,6 +39,8 @@ export class Player extends Entity {
   overflowRange: number = 2;
   shieldCharges: number = 0;
   reflectBuffCharges: number = 0;
+  /** Acumulador de ações extras gerado pela Velocidade acima de 1×. */
+  freeActionAccum: number = 0;
 
   constructor(classDef: PlayerClass, x: number, y: number) {
     super('player', classDef.name, x, y, classDef.hp, classDef.attack, classDef.defense, classDef.textureKey);
@@ -200,10 +202,26 @@ export class Player extends Entity {
     return leveled;
   }
 
+  /**
+   * Velocidade tática: cada ação soma (velocidade − 1) ao acumulador. Ao chegar
+   * em 1, a ação atual é "extra" e os inimigos não reagem a ela.
+   * Ex.: 1.2× → 1 ação extra a cada 5; 1.6× → 3 a cada 5.
+   */
+  consumeFreeAction(): boolean {
+    const bonus = Math.max(0, this.moveSpeed - 1);
+    if (bonus <= 0) return false;
+    this.freeActionAccum += bonus;
+    if (this.freeActionAccum >= 1 - 1e-6) {
+      this.freeActionAccum = Math.max(0, this.freeActionAccum - 1);
+      return true;
+    }
+    return false;
+  }
+
   levelUp(): void {
     this.level++;
     this.xp -= this.xpToNext;
-    this.xpToNext = Math.floor(this.xpToNext * 1.5);
+    this.xpToNext = nextXpRequirement(this.xpToNext, this.level);
     this.maxHp += 8;
     this.attack += 2;
     this.defense += 1;
@@ -245,6 +263,25 @@ export class Player extends Entity {
   onNewFloor(): void {
     this.encryptionLayerUsed = false;
   }
+}
+
+/**
+ * XP para o próximo nível. Cresce ×1,5 até o nível 6 e ×1,2 depois disso,
+ * para acompanhar o crescimento linear do XP dos inimigos nos andares altos.
+ */
+export function nextXpRequirement(current: number, newLevel: number): number {
+  return Math.floor(current * (newLevel <= 6 ? 1.5 : 1.2));
+}
+
+/** XP total necessário para sair do nível 1 e chegar a `targetLevel`. */
+export function totalXpForLevel(targetLevel: number): number {
+  let total = 0;
+  let next = 20;
+  for (let lvl = 1; lvl < targetLevel; lvl++) {
+    total += next;
+    next = nextXpRequirement(next, lvl + 1);
+  }
+  return total;
 }
 
 const UPGRADE_APPLY: Record<string, (p: Player, level: number) => void> = {

@@ -31,6 +31,7 @@ export interface RunSaveData {
     bleedTicks: number; bleedDamage: number; hasUsedAbility: boolean;
     extraBleedDamage: number; overflowRange: number;
     shieldNextHit?: boolean; shieldCharges?: number; reflectBuffCharges: number;
+    freeActionAccum?: number;
   };
   enemies: {
     idx: number;
@@ -40,9 +41,11 @@ export interface RunSaveData {
     isElite: boolean; splitOnDeath?: string;
     skipNextTurn: boolean; xpValue: number;
     rangedRange?: number; fleeDistance?: number;
+    speed?: number; tint?: number; armed?: boolean; alertTurns?: number; energy?: number;
   }[];
   game: {
     kills: number;
+    eliteKills?: number;
     bossRoomIdx: number;
     minibossRoomIdx: number;
     altarRoomIdx: number;
@@ -85,6 +88,7 @@ function buildRunData(state: GameState): RunSaveData {
       hasUsedAbility: p.hasUsedAbility,
       extraBleedDamage: p.extraBleedDamage, overflowRange: p.overflowRange,
       shieldNextHit: p.shieldNextHit, shieldCharges: p.shieldCharges, reflectBuffCharges: p.reflectBuffCharges,
+      freeActionAccum: p.freeActionAccum,
     },
     enemies: state.enemies
       .filter(e => e.isAlive)
@@ -96,9 +100,11 @@ function buildRunData(state: GameState): RunSaveData {
         isElite: e.isElite, splitOnDeath: e.splitOnDeath,
         skipNextTurn: e.skipNextTurn, xpValue: e.xpValue,
         rangedRange: e.rangedRange, fleeDistance: e.fleeDistance,
+        speed: e.speed, tint: e.tint, armed: e.armed, alertTurns: e.alertTurns, energy: e.energy,
       })),
     game: {
       kills: state.kills,
+      eliteKills: state.eliteKills,
       bossRoomIdx: state.bossRoomIdx,
       minibossRoomIdx: state.minibossRoomIdx,
       altarRoomIdx: state.altarRoomIdx,
@@ -245,6 +251,7 @@ export function restorePlayerFromSave(data: RunSaveData, player: Player): void {
   player.overflowRange = sp.overflowRange;
   player.shieldCharges = sp.shieldCharges ?? (sp.shieldNextHit ? 1 : 0);
   player.reflectBuffCharges = sp.reflectBuffCharges;
+  player.freeActionAccum = sp.freeActionAccum ?? 0;
 }
 
 export function restoreMapFromSave(data: RunSaveData, map: GameMap): void {

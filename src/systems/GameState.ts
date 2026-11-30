@@ -13,6 +13,8 @@ export interface GameState {
   turnSystem: TurnSystem;
   messageLog: MessageLog;
   kills: number;
+  /** Elites abatidos na run (bits extras no Game Over). */
+  eliteKills: number;
   chests: Map<string, boolean>;
   bossRoomIdx: number;
   minibossRoomIdx: number;

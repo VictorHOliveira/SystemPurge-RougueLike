@@ -23,11 +23,11 @@ export class GameOverScene extends Phaser.Scene {
     super('GameOver');
   }
 
-  init(data: { floor: number; level: number; kills: number; name: string; classId: string; bossKilled: boolean; checkpointFloor?: number }) {
+  init(data: { floor: number; level: number; kills: number; eliteKills?: number; name: string; classId: string; bossKilled: boolean; checkpointFloor?: number }) {
     this.stats = data;
     this.playerName = data.name;
     this.className = CLASS_NAMES[data.classId] ?? data.classId;
-    this.bitsEarned = calcBitsEarned(data.floor, data.kills, data.bossKilled);
+    this.bitsEarned = calcBitsEarned(data.floor, data.kills, data.bossKilled, data.eliteKills ?? 0);
     this.checkpointFloor = data.checkpointFloor ?? 0;
   }
 

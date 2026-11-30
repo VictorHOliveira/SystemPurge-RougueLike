@@ -1,10 +1,21 @@
 import Phaser from 'phaser';
-import { MAP_W, MAP_H, TILE, MOVE_COOLDOWN_BASE, TWEEN_DURATION_BASE, SHOOT_COOLDOWN_BASE, TRAP_DMG_MIN, TRAP_DMG_MAX } from '../constants';
-import { TileType } from '../data/tiles';
+import { TILE, MOVE_COOLDOWN_BASE, SHOOT_COOLDOWN_BASE, TRAP_DMG_MIN, TRAP_DMG_MAX, facingFromDelta } from '../constants';
+import { loadMotionSettings } from '../utils/motionSave';
+import { TileType, isArmedTrap } from '../data/tiles';
 import { rollUpgrades } from '../data/upgrades';
 import { sound } from '../audio/SoundManager';
 import { GameAction, MOVEMENT_ACTIONS, GAME_ACTIONS, loadBindings, keyNameFromEvent } from '../data/keybindings';
 import { GameScene } from './GameScene';
+
+const MOVE_DIRS: Partial<Record<GameAction, [number, number]>> = {
+  move_up: [0, -1],
+  move_down: [0, 1],
+  move_left: [-1, 0],
+  move_right: [1, 0],
+};
+
+/** Altura (px) do "pulo" do personagem no meio de cada passo. */
+const STEP_BOB_PX = 2;
 
 export class InputHandler {
   private game: GameScene;
@@ -14,6 +25,8 @@ export class InputHandler {
   private keyDown?: Phaser.Input.Keyboard.Key;
   private keyLeft?: Phaser.Input.Keyboard.Key;
   private keyRight?: Phaser.Input.Keyboard.Key;
+  /** Direção apertada durante a animação: vira o próximo passo assim que ela termina. */
+  private queuedDir: [number, number] | null = null;
 
   constructor(game: GameScene) {
     this.game = game;
@@ -71,21 +84,42 @@ export class InputHandler {
     if (this.keyRight?.isDown) dx += 1;
 
     if (dx === 0 && dy === 0) {
-      this.game.tempMoveCooldown = 0;
-      return false;
+      if (!this.queuedDir) {
+        this.game.tempMoveCooldown = 0;
+        return false;
+      }
+      // Toque rápido feito durante a animação anterior (buffer de input).
+      [dx, dy] = this.queuedDir;
+      this.queuedDir = null;
+    } else {
+      this.queuedDir = null;
+      if (this.game.tempMoveCooldown > 0) return true;
     }
 
-    this.game.tempMoveCooldown -= delta;
-    if (this.game.tempMoveCooldown > 0) return true;
-
     this.processMove(Math.sign(dx), Math.sign(dy));
-    this.game.tempMoveCooldown = Math.max(40, Math.round(MOVE_COOLDOWN_BASE / this.game.state.player.moveSpeed));
+    this.game.tempMoveCooldown = this.moveInterval();
     return true;
+  }
+
+  /** Intervalo entre passos (ms). A animação do passo dura exatamente isso: movimento contínuo. */
+  private moveInterval(): number {
+    return Math.max(40, Math.round(MOVE_COOLDOWN_BASE / this.game.state.player.moveSpeed));
+  }
+
+  clearQueuedMove() {
+    this.queuedDir = null;
+  }
+
+  private face(dx: number, dy: number) {
+    const f = facingFromDelta(dx, dy);
+    if (f) this.game.renderSystem.setPlayerFacing(f);
   }
 
   private processMove(dx: number, dy: number) {
     const s = this.game.state;
     if (!s.player.isAlive) return;
+    // Vira para a direção mesmo se o passo for bloqueado (parede) ou virar ataque.
+    this.face(dx, dy);
     const nx = s.player.x + dx;
     const ny = s.player.y + dy;
 
@@ -134,7 +168,7 @@ export class InputHandler {
 
   private handleTrap(nx: number, ny: number) {
     const s = this.game.state;
-    if (s.map.tiles[ny][nx] !== TileType.TRAP) return;
+    if (!isArmedTrap(s.map.tiles[ny][nx])) return;
     const floor = s.player.floor;
     const dmg = Phaser.Math.Between(TRAP_DMG_MIN + Math.floor(floor / 5), TRAP_DMG_MAX + Math.floor(floor / 4));
     this.game.combatSystem.applyTrapDamage(dmg, nx, ny);
@@ -160,17 +194,31 @@ export class InputHandler {
   }
 
   private startMoveAnimation(nx: number, ny: number) {
-    const s = this.game.state;
     const spr = this.game.renderSystem.entitySprites.get('player');
     if (spr) {
       this.game.isAnimating = true;
+      this.game.tweens.killTweensOf(spr);
+      const fromX = spr.x;
+      const fromY = spr.y;
+      const toX = nx * TILE + TILE / 2;
+      const toY = ny * TILE + TILE / 2;
+      const bob = loadMotionSettings().stepBob ? STEP_BOB_PX : 0;
+      const step = { k: 0 };
+      // Linear e com a mesma duração do intervalo entre passos: segurando a seta o
+      // personagem desliza sem parar; o "pulo" opcional é um arco de 2 px no meio do passo.
       this.game.tweens.add({
-        targets: spr,
-        x: nx * TILE + TILE / 2,
-        y: ny * TILE + TILE / 2,
-        duration: Math.max(20, Math.round(TWEEN_DURATION_BASE / s.player.effectiveMoveSpeed)),
+        targets: step,
+        k: 1,
+        duration: this.moveInterval(),
         ease: 'Linear',
+        onUpdate: () => {
+          spr.setPosition(
+            fromX + (toX - fromX) * step.k,
+            fromY + (toY - fromY) * step.k - Math.sin(step.k * Math.PI) * bob,
+          );
+        },
         onComplete: () => {
+          spr.setPosition(toX, toY);
           this.game.isAnimating = false;
           this.game.endTurn();
         },
@@ -185,6 +233,7 @@ export class InputHandler {
     if (this.game.isAnimating || this.game.shootCooldown > 0) return;
     if (!this.game.state.turnSystem?.isPlayerTurn) return;
     e.preventDefault();
+    this.face(dx, dy);
     this.game.shootCooldown = SHOOT_COOLDOWN_BASE / this.game.state.player.effectiveMoveSpeed;
     this.game.projectileSystem.fireProjectile(dx, dy);
   }
@@ -194,6 +243,14 @@ export class InputHandler {
     if (!keyName) return;
     const action = this.keyToAction.get(keyName);
     if (!action) return;
+
+    const dir = MOVE_DIRS[action];
+    if (dir) {
+      // Só toques novos entram no buffer (repetição automática do teclado não),
+      // senão soltar a tecla durante a animação daria um passo a mais.
+      if (!e.repeat) this.queuedDir = dir;
+      return;
+    }
 
     switch (action) {
       case 'pause':
@@ -235,22 +292,15 @@ export class InputHandler {
         this.tryShoot(e, 1, 0);
         return;
       case 'item_0':
-        this.game.actionSystem.useItem(0);
-        return;
       case 'item_1':
-        this.game.actionSystem.useItem(1);
-        return;
       case 'item_2':
-        this.game.actionSystem.useItem(2);
-        return;
       case 'item_3':
-        this.game.actionSystem.useItem(3);
-        return;
       case 'item_4':
-        this.game.actionSystem.useItem(4);
-        return;
       case 'item_5':
-        this.game.actionSystem.useItem(5);
+        // Itens gastam o turno: bloqueia durante animações para não processar dois turnos.
+        if (this.game.isAnimating) return;
+        if (!this.game.state.turnSystem?.isPlayerTurn) return;
+        this.game.actionSystem.useItem(Number(action.slice(5)));
         return;
     }
   };

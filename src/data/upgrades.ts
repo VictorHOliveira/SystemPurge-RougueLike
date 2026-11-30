@@ -30,7 +30,7 @@ export const ALL_UPGRADES: Upgrade[] = [
   { id: 'compression_algorithm', name: 'Algoritmo de Compressão', description: 'HP Máx +2 por nível', category: 'stat', unique: true },
 
   // --- Speed Boost (stackable, max 3) ---
-  { id: 'speed_boost', name: 'Aumento de Velocidade', description: 'Velocidade +0,2× por nível (máx 3)', category: 'stat', unique: false, maxLevel: 3 },
+  { id: 'speed_boost', name: 'Aumento de Velocidade', description: 'Velocidade +0,2×: 1 ação extra a cada 5 por nível, sem reação inimiga (máx 3)', category: 'stat', unique: false, maxLevel: 3 },
 
   // --- Life Steal (stackable, max 3) ---
   { id: 'life_steal', name: 'Dreno de Vida', description: '50% chance: cura 2/4/8 HP por golpe (nv1/2/3)', category: 'stat', unique: false, maxLevel: 3 },

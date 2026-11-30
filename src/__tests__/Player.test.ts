@@ -521,3 +521,42 @@ describe('Player', () => {
     });
   });
 });
+
+describe('velocidade tática e curva de XP', async () => {
+  const { Player, nextXpRequirement, totalXpForLevel } = await import('../entities/Player');
+  const { CLASSES } = await import('../data/classes');
+
+  it('velocidade 1× nunca gera ação extra', () => {
+    const p = new Player(CLASSES[0], 1, 1);
+    p.moveSpeed = 1;
+    const free = Array.from({ length: 20 }, () => p.consumeFreeAction()).filter(Boolean).length;
+    expect(free).toBe(0);
+  });
+
+  it('velocidade 1.2× gera 1 ação extra a cada 5', () => {
+    const p = new Player(CLASSES[0], 1, 1);
+    p.moveSpeed = 1.2;
+    const free = Array.from({ length: 20 }, () => p.consumeFreeAction()).filter(Boolean).length;
+    expect(free).toBe(4);
+  });
+
+  it('velocidade 1.6× gera 3 ações extras a cada 5', () => {
+    const p = new Player(CLASSES[0], 1, 1);
+    p.moveSpeed = 1.6;
+    const free = Array.from({ length: 10 }, () => p.consumeFreeAction()).filter(Boolean).length;
+    expect(free).toBe(6);
+  });
+
+  it('XP cresce ×1,5 até o nível 6 e ×1,2 depois', () => {
+    expect(nextXpRequirement(20, 2)).toBe(30);
+    expect(nextXpRequirement(100, 6)).toBe(150);
+    expect(nextXpRequirement(150, 7)).toBe(180);
+  });
+
+  it('totalXpForLevel bate com addXp', () => {
+    const p = new Player(CLASSES[0], 1, 1);
+    p.addXp(totalXpForLevel(12));
+    expect(p.level).toBe(12);
+    expect(p.xp).toBe(0);
+  });
+});

@@ -1,8 +1,19 @@
 import Phaser from 'phaser';
 import { GameState } from './GameState';
-import { MAP_W, MAP_H, TILE, parseChestKey } from '../constants';
+import { MAP_W, MAP_H, TILE, ENEMY_SLIDE_MS, parseChestKey, projectileFrame, type Facing } from '../constants';
+import { cameraLerp, loadMotionSettings } from '../utils/motionSave';
 import { TileType } from '../data/tiles';
 import { FONT } from '../theme';
+import { ATLAS_KEY, addImage, hasTex, inAtlas, setTex } from '../assets';
+
+const ARMED_TINT = 0xff3333;
+/** Cor e ritmo das auras que destacam inimigos especiais. */
+const AURA_STYLES = {
+  elite: { color: 0xffc933, alpha: 0.55, scale: 1.18, pulseMs: 900 },
+  armed: { color: 0xff2a2a, alpha: 0.8, scale: 1.3, pulseMs: 220 },
+} as const;
+type AuraKind = keyof typeof AURA_STYLES;
+const TRAP_REVEALED_TINT = 0xff5544;
 
 export class RenderSystem {
   private scene: Phaser.Scene;
@@ -22,12 +33,14 @@ export class RenderSystem {
   entitySprites = new Map<string, Phaser.GameObjects.Image>();
   enemyHpBars = new Map<string, Phaser.GameObjects.Graphics>();
   private bossAuras = new Map<string, Phaser.GameObjects.Image>();
+  /** Aura colorida de elites (dourada) e ransomware armado (vermelha, pulsando rápido). */
+  private specialAuras = new Map<string, { img: Phaser.GameObjects.Image; kind: AuraKind }>();
   private bossLabels = new Map<string, Phaser.GameObjects.Text>();
   private floorTint!: Phaser.GameObjects.Rectangle;
   private damageVignette!: Phaser.GameObjects.Rectangle;
   private rangedTelegraph!: Phaser.GameObjects.Graphics;
   private enemyProjPool: Phaser.GameObjects.Image[] = [];
-  private enemyProjIdx = 0;
+  private fxPool: Phaser.GameObjects.Image[] = [];
   private bossFloorTheme = false;
   private hpBarFreelist: Phaser.GameObjects.Graphics[] = [];
 
@@ -103,9 +116,12 @@ export class RenderSystem {
     mmCanvas.refresh();
     this.miniMapImg = this.scene.add.image(3, 555, 'minimap').setOrigin(0, 0).setScrollFactor(0).setDepth(50);
 
-    const playerSpr = this.scene.add.image(0, 0, playerTextureKey);
+    this.playerBaseKey = playerTextureKey;
+    this.playerFacing = 'down';
+    const playerSpr = addImage(this.scene, 0, 0, playerTextureKey);
     playerSpr.setOrigin(0.5, 0.5).setDepth(10);
     this.entitySprites.set('player', playerSpr);
+    this.applyCameraFollow();
 
     this.particleEmitter = this.scene.add.particles(0, 0, 'particle', {
       speed: { min: 40, max: 120 },
@@ -139,11 +155,12 @@ export class RenderSystem {
     this.bossLabels.forEach(l => l.destroy());
     this.bossLabels.clear();
     for (const e of this.state.enemies) {
-      const spr = this.scene.add.image(0, 0, e.textureKey);
+      const spr = addImage(this.scene, 0, 0, e.textureKey);
       spr.setOrigin(0.5, 0.5).setDepth(9);
+      this.applyEnemyTint(spr, e);
       this.entitySprites.set(e.id, spr);
-      if (e.textureKey === 'enemy_boss' && this.scene.textures.exists('fx_boss_aura')) {
-        const aura = this.scene.add.image(0, 0, 'fx_boss_aura')
+      if (e.textureKey === 'enemy_boss' && hasTex(this.scene, 'fx_boss_aura')) {
+        const aura = addImage(this.scene, 0, 0, 'fx_boss_aura')
           .setDepth(8)
           .setAlpha(0.45)
           .setDisplaySize(TILE * 2.5, TILE * 2.5);
@@ -161,11 +178,70 @@ export class RenderSystem {
     }
   }
 
+  /**
+   * A câmera segue o sprite do jogador com atraso (lerp), então acompanha a
+   * animação do passo em vez de saltar um tile inteiro no fim de cada turno.
+   */
+  applyCameraFollow() {
+    const spr = this.entitySprites.get('player');
+    if (!spr) return;
+    const lerp = cameraLerp(loadMotionSettings().cameraSmoothing);
+    this.scene.cameras.main.startFollow(spr, true, lerp, lerp);
+  }
+
+  private playerBaseKey = '';
+  private playerFacing: Facing = 'down';
+
+  /**
+   * Vira o personagem: usa class_X_up / _left / _right do atlas ("down" é o sprite base).
+   * Sem o sprite da direção, cai no base (e espelha para a esquerda se houver o da direita).
+   */
+  setPlayerFacing(facing: Facing) {
+    const spr = this.entitySprites.get('player');
+    if (!spr || facing === this.playerFacing) return;
+    this.playerFacing = facing;
+    const key = facing === 'down' ? this.playerBaseKey : `${this.playerBaseKey}_${facing}`;
+    if (hasTex(this.scene, key)) {
+      setTex(spr, key);
+      spr.setFlipX(false);
+    } else if (facing === 'left' && hasTex(this.scene, `${this.playerBaseKey}_right`)) {
+      setTex(spr, `${this.playerBaseKey}_right`);
+      spr.setFlipX(true);
+    } else {
+      setTex(spr, this.playerBaseKey);
+      spr.setFlipX(false);
+    }
+  }
+
+  /** Barras de vida, auras e rótulos acompanham os sprites (que agora deslizam). Chamado a cada frame. */
+  followAttachments() {
+    for (const [id, bar] of this.enemyHpBars) {
+      const spr = this.entitySprites.get(id);
+      if (spr && (bar.x !== spr.x || bar.y !== spr.y)) bar.setPosition(spr.x, spr.y);
+    }
+    for (const [id, a] of this.specialAuras) {
+      const spr = this.entitySprites.get(id);
+      if (spr) a.img.setPosition(spr.x, spr.y).setVisible(spr.visible);
+    }
+    for (const [id, aura] of this.bossAuras) {
+      const spr = this.entitySprites.get(id);
+      if (spr) aura.setPosition(spr.x, spr.y);
+    }
+    for (const [id, label] of this.bossLabels) {
+      const spr = this.entitySprites.get(id);
+      if (spr) label.setPosition(spr.x, spr.y - TILE / 2 - 2);
+    }
+  }
+
   destroyAll() {
+    // No shutdown da cena (ex.: Game Over → Menu Inicial) a câmera já foi destruída.
+    this.scene.cameras?.main?.stopFollow();
     this.entitySprites.forEach(s => s.destroy());
     this.entitySprites.clear();
     this.bossAuras.forEach(s => s.destroy());
     this.bossAuras.clear();
+    this.specialAuras.forEach(a => { this.scene.tweens?.killTweensOf(a.img); a.img.destroy(); });
+    this.specialAuras.clear();
     this.bossLabels.forEach(s => s.destroy());
     this.bossLabels.clear();
     if (this.floorTint) this.floorTint.destroy();
@@ -173,7 +249,8 @@ export class RenderSystem {
     if (this.rangedTelegraph) this.rangedTelegraph.destroy();
     this.enemyProjPool.forEach(s => s.destroy());
     this.enemyProjPool.length = 0;
-    this.enemyProjIdx = 0;
+    this.fxPool.forEach(s => s.destroy());
+    this.fxPool.length = 0;
     this.hpBarFreelist.forEach(s => s.destroy());
     this.hpBarFreelist.length = 0;
     this.enemyHpBars.forEach(s => s.destroy());
@@ -192,45 +269,62 @@ export class RenderSystem {
       case TileType.STAIRS_DOWN: return isVisible ? 'tile_stairs' : 'tile_stairs_dim';
       case TileType.STAIRS_UP: return isVisible ? 'tile_stairs_up' : 'tile_stairs_up_dim';
       case TileType.TRAP: return isVisible ? 'tile_floor' : 'tile_floor_dim';
+      case TileType.TRAP_REVEALED: return isVisible ? 'tile_floor' : 'tile_floor_dim';
       case TileType.BURNED: return isVisible ? 'tile_trap' : 'tile_trap_dim';
       case TileType.ALTAR: return isVisible ? 'tile_altar' : 'tile_altar_dim';
       default: return isVisible ? 'tile_floor' : 'tile_floor_dim';
     }
   }
 
+  /** Desenha uma chave lógica no RenderTexture (precisa estar entre beginDraw/endDraw). */
+  private stamp(key: string, x: number, y: number, alpha = 1, tint = 0xffffff) {
+    if (inAtlas(key)) this.tileRT.batchDrawFrame(ATLAS_KEY, key, x, y, alpha, tint);
+    else if (this.scene.textures.exists(key)) this.tileRT.batchDrawFrame(key, undefined, x, y, alpha, tint);
+  }
+
   redrawMap() {
     const { map, chests } = this.state;
     const mmTilesChanged = this.hasDirtyBounds;
+    if (!this.hasDirtyBounds) {
+      this.redrawMiniMap(false);
+      return;
+    }
 
-    if (this.hasDirtyBounds) {
-      for (let y = this.dirtyMinY; y <= this.dirtyMaxY; y++) {
-        const row = this.dirtyTiles[y];
-        if (!row) continue;
-        for (let x = this.dirtyMinX; x <= this.dirtyMaxX; x++) {
-          if (!row[x]) continue;
-          row[x] = false;
-          if (!map.explored[y]?.[x]) continue;
-          const tile = map.tiles[y][x];
-          const visible = map.visible[y][x];
-          this.tileRT.draw(this.tileKey(tile, visible), x * TILE, y * TILE);
-          if (visible && (tile === TileType.STAIRS_DOWN || tile === TileType.STAIRS_UP)
-            && this.scene.textures.exists('fx_stairs_glow')) {
-            this.tileRT.draw('fx_stairs_glow', x * TILE, y * TILE);
+    const hasStairsGlow = hasTex(this.scene, 'fx_stairs_glow');
+    // Um único lote de desenho por turno em vez de uma chamada por tile.
+    this.tileRT.beginDraw();
+    for (let y = this.dirtyMinY; y <= this.dirtyMaxY; y++) {
+      const row = this.dirtyTiles[y];
+      if (!row) continue;
+      for (let x = this.dirtyMinX; x <= this.dirtyMaxX; x++) {
+        if (!row[x]) continue;
+        row[x] = false;
+        if (!map.explored[y]?.[x]) continue;
+        const tile = map.tiles[y][x];
+        const visible = map.visible[y][x];
+        const px = x * TILE;
+        const py = y * TILE;
+        this.stamp(this.tileKey(tile, visible), px, py);
+        if (tile === TileType.TRAP_REVEALED) {
+          this.stamp(visible ? 'tile_trap' : 'tile_trap_dim', px, py, visible ? 1 : 0.7, TRAP_REVEALED_TINT);
+        }
+        if (visible && hasStairsGlow && (tile === TileType.STAIRS_DOWN || tile === TileType.STAIRS_UP)) {
+          this.stamp('fx_stairs_glow', px, py);
+        }
+        // Baús só são redesenhados quando o tile deles muda (abrir, entrar/sair da visão).
+        if (chests.size > 0) {
+          const opened = chests.get(`${x},${y}`);
+          if (opened !== undefined) {
+            const tex = opened
+              ? (visible ? 'tile_chest_opened' : 'tile_chest_opened_dim')
+              : (visible ? 'tile_chest' : 'tile_chest_dim');
+            this.stamp(tex, px, py);
           }
         }
       }
-      this.hasDirtyBounds = false;
     }
-
-    for (const [key, opened] of chests) {
-      const [cx, cy] = parseChestKey(key);
-      if (!map.explored[cy]?.[cx]) continue;
-      const vis = map.visible[cy]?.[cx] ?? false;
-      const tex = opened
-        ? (vis ? 'tile_chest_opened' : 'tile_chest_opened_dim')
-        : (vis ? 'tile_chest' : 'tile_chest_dim');
-      this.tileRT.draw(tex, cx * TILE, cy * TILE);
-    }
+    this.tileRT.endDraw();
+    this.hasDirtyBounds = false;
 
     this.redrawMiniMap(mmTilesChanged);
   }
@@ -252,37 +346,40 @@ export class RenderSystem {
       }
     }
 
+    // Cada posição carrega a cor junto: 0 = baú, 1 = inimigo, 2 = jogador.
     const next: number[] = [];
+    const kinds = new Map<number, number>();
     for (const [key, opened] of chests) {
       if (opened) continue;
       const [cx, cy] = parseChestKey(key);
-      if (map.explored[cy]?.[cx]) next.push((cy << 16) | cx);
+      if (!map.explored[cy]?.[cx]) continue;
+      const packed = (cy << 16) | cx;
+      next.push(packed);
+      kinds.set(packed, 0);
     }
     for (const e of enemies) {
-      if (e.isAlive && map.visible[e.y]?.[e.x]) next.push((e.y << 16) | e.x);
+      if (!e.isAlive || !map.visible[e.y]?.[e.x]) continue;
+      const packed = (e.y << 16) | e.x;
+      next.push(packed);
+      kinds.set(packed, 1);
     }
-    next.push((player.y << 16) | player.x);
+    const playerPacked = (player.y << 16) | player.x;
+    next.push(playerPacked);
+    kinds.set(playerPacked, 2);
 
     if (!mmTilesChanged && this.stampSetsEqual(this.mmPrevEntityPositions, next)) return;
 
-    const playerKey = next[next.length - 1];
     for (const packed of this.mmPrevEntityPositions) {
       const ex = packed & 0xFFFF;
       const ey = packed >>> 16;
       if (map.explored[ey]?.[ex]) this.drawMiniMapTileAt(ctx, map, ex, ey, 1 + ex * s, 1 + ey * s);
     }
 
+    const MM_COLORS = ['#ffd700', '#ff4444', '#00ff88'];
     for (const packed of next) {
       const px = 1 + (packed & 0xFFFF) * s;
       const py = 1 + (packed >>> 16) * s;
-      let color: string;
-      if (packed === playerKey) {
-        color = '#00ff88';
-      } else if (enemies.some(e => e.isAlive && map.visible[e.y]?.[e.x] && (e.y << 16 | e.x) === packed)) {
-        color = '#ff4444';
-      } else {
-        color = '#ffd700';
-      }
+      ctx.fillStyle = MM_COLORS[kinds.get(packed) ?? 0];
       ctx.fillRect(px, py, s, s);
     }
 
@@ -314,6 +411,9 @@ export class RenderSystem {
     ctx.fillRect(px, py, 2, 2);
     if (t === TileType.STAIRS_DOWN || t === TileType.STAIRS_UP) {
       ctx.fillStyle = t === TileType.STAIRS_DOWN ? '#44ddbb' : '#88ddff';
+      ctx.fillRect(px, py, 2, 2);
+    } else if (t === TileType.TRAP_REVEALED) {
+      ctx.fillStyle = '#ff3355';
       ctx.fillRect(px, py, 2, 2);
     } else if (t === TileType.BURNED) {
       ctx.fillStyle = '#ff6644';
@@ -347,9 +447,10 @@ export class RenderSystem {
     this.lastHpById.delete(enemyId);
   }
 
-  private drawHpBar(enemy: { hp: number; maxHp: number; x: number; y: number }, hpBar: Phaser.GameObjects.Graphics) {
-    const bx = enemy.x * TILE;
-    const by = enemy.y * TILE - 6;
+  private drawHpBar(enemy: { hp: number; maxHp: number; x: number; y: number; isElite?: boolean }, hpBar: Phaser.GameObjects.Graphics) {
+    // Coordenadas locais: a Graphics é posicionada sobre o sprite em followAttachments().
+    const bx = -TILE / 2;
+    const by = -TILE / 2 - 6;
     const bw = TILE;
     const bh = 3;
     const pct = Math.max(0, Math.min(1, enemy.hp / enemy.maxHp));
@@ -358,6 +459,7 @@ export class RenderSystem {
     const barColor = pct > 0.6 ? 0x00ff88 : pct > 0.3 ? 0xffcc00 : 0xff4444;
     hpBar.fillStyle(barColor);
     if (pct > 0) hpBar.fillRect(bx + 1, by + 1, Math.floor((bw - 2) * Math.max(0.01, pct)), bh - 2);
+
   }
 
   syncEntitySprites() {
@@ -375,17 +477,20 @@ export class RenderSystem {
       const enemy = enemies[i];
       let spr = this.entitySprites.get(enemy.id);
       if (!spr) {
-        spr = this.scene.add.image(0, 0, enemy.textureKey);
+        spr = addImage(this.scene, 0, 0, enemy.textureKey);
         spr.setOrigin(0.5, 0.5).setDepth(9);
         this.entitySprites.set(enemy.id, spr);
       }
+      this.applyEnemyTint(spr, enemy);
+      if (enemy.isAlive) this.setSpecialAura(enemy.id, enemy.armed ? 'armed' : enemy.isElite ? 'elite' : null);
 
       if (!enemy.isAlive) {
         this.recycleHpBar(enemy.id);
         this.lastEnemyState.delete(enemy.id);
-        if (spr) { spr.destroy(); this.entitySprites.delete(enemy.id); }
+        if (spr) { this.scene.tweens.killTweensOf(spr); spr.destroy(); this.entitySprites.delete(enemy.id); }
         const aura = this.bossAuras.get(enemy.id);
         if (aura) { aura.destroy(); this.bossAuras.delete(enemy.id); }
+        this.setSpecialAura(enemy.id, null);
         const label = this.bossLabels.get(enemy.id);
         if (label) { label.destroy(); this.bossLabels.delete(enemy.id); }
         continue;
@@ -396,18 +501,17 @@ export class RenderSystem {
       const px = enemy.x * TILE + TILE / 2;
       const py = enemy.y * TILE + TILE / 2;
       if (!last || last.x !== px || last.y !== py || last.visible !== visible) {
-        spr.setPosition(px, py);
+        // Visível antes e depois: desliza até o novo tile. Senão (surgiu, sumiu, primeiro frame): posiciona direto.
+        const slide = !!last && last.visible && visible && (last.x !== px || last.y !== py);
+        this.scene.tweens.killTweensOf(spr);
+        if (slide) {
+          this.scene.tweens.add({ targets: spr, x: px, y: py, duration: ENEMY_SLIDE_MS, ease: 'Sine.easeOut' });
+        } else {
+          spr.setPosition(px, py);
+        }
         spr.setVisible(visible);
-        const aura = this.bossAuras.get(enemy.id);
-        if (aura) {
-          aura.setPosition(px, py);
-          aura.setVisible(visible);
-        }
-        const label = this.bossLabels.get(enemy.id);
-        if (label) {
-          label.setPosition(px, py - TILE / 2 - 2);
-          label.setVisible(visible);
-        }
+        this.bossAuras.get(enemy.id)?.setVisible(visible);
+        this.bossLabels.get(enemy.id)?.setVisible(visible);
         this.lastEnemyState.set(enemy.id, { x: px, y: py, visible });
       }
 
@@ -429,6 +533,7 @@ export class RenderSystem {
       }
     }
 
+    this.followAttachments();
     this.drawRangedTelegraphs();
   }
 
@@ -450,24 +555,70 @@ export class RenderSystem {
     }
   }
 
+  /** Cria, troca ou remove a aura de um inimigo. */
+  private setSpecialAura(id: string, kind: AuraKind | null) {
+    const cur = this.specialAuras.get(id);
+    if (cur && cur.kind === kind) return;
+    if (cur) {
+      this.scene.tweens.killTweensOf(cur.img);
+      cur.img.destroy();
+      this.specialAuras.delete(id);
+    }
+    if (!kind || !this.scene.textures.exists('fx_glow')) return;
+    const style = AURA_STYLES[kind];
+    const spr = this.entitySprites.get(id);
+    const img = this.scene.add.image(spr?.x ?? 0, spr?.y ?? 0, 'fx_glow')
+      .setDepth(8)
+      .setTint(style.color)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDisplaySize(TILE * 1.6, TILE * 1.6)
+      .setAlpha(style.alpha * 0.6)
+      .setVisible(spr?.visible ?? false);
+    const base = img.scaleX;
+    this.scene.tweens.add({
+      targets: img,
+      alpha: style.alpha,
+      scaleX: base * style.scale,
+      scaleY: base * style.scale,
+      duration: style.pulseMs,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+    this.specialAuras.set(id, { img, kind });
+  }
+
+  private applyEnemyTint(spr: Phaser.GameObjects.Image, e: { armed?: boolean; isElite?: boolean; tint?: number }) {
+    // Elites mantêm as cores originais: quem os destaca é a aura dourada.
+    const tint = e.armed ? ARMED_TINT : e.tint;
+    if (tint === undefined) {
+      if (spr.isTinted) spr.clearTint();
+    } else if (spr.tintTopLeft !== tint) {
+      spr.setTint(tint);
+    }
+  }
+
   removeEnemySprite(enemyId: string) {
     const spr = this.entitySprites.get(enemyId);
-    if (spr) { spr.destroy(); this.entitySprites.delete(enemyId); }
+    if (spr) { this.scene.tweens.killTweensOf(spr); spr.destroy(); this.entitySprites.delete(enemyId); }
     const aura = this.bossAuras.get(enemyId);
     if (aura) { aura.destroy(); this.bossAuras.delete(enemyId); }
+    this.setSpecialAura(enemyId, null);
     const label = this.bossLabels.get(enemyId);
     if (label) { label.destroy(); this.bossLabels.delete(enemyId); }
     this.lastEnemyState.delete(enemyId);
     this.recycleHpBar(enemyId);
   }
 
+  /** Centraliza a câmera no jogador na hora (início de andar, save carregado). */
   centerOnPlayer() {
     const { player } = this.state;
-    this.scene.cameras.main.centerOn(
-      player.x * TILE + TILE / 2,
-      player.y * TILE + TILE / 2,
-    );
+    const spr = this.entitySprites.get('player');
+    const x = spr?.x ?? player.x * TILE + TILE / 2;
+    const y = spr?.y ?? player.y * TILE + TILE / 2;
+    this.scene.cameras.main.centerOn(x, y);
   }
+
 
   flashDamage(): void {
     if (!this.damageVignette) return;
@@ -483,27 +634,30 @@ export class RenderSystem {
   }
 
   spawnEnemyProjectile(fromX: number, fromY: number, toX: number, toY: number): void {
-    if (!this.scene.textures.exists('projectile_player')) return;
-    let proj = this.enemyProjPool[this.enemyProjIdx];
+    if (!hasTex(this.scene, 'projectile_player')) return;
+    // Reaproveita um projétil ocioso; só cria um novo se todos estiverem em voo.
+    let proj = this.enemyProjPool.find(p => !p.visible);
     if (!proj) {
-      proj = this.scene.add.image(0, 0, 'projectile_player').setOrigin(0.5, 0.5).setDepth(16);
+      proj = addImage(this.scene, 0, 0, 'projectile_player').setOrigin(0.5, 0.5).setDepth(16);
       this.enemyProjPool.push(proj);
     }
-    this.enemyProjIdx++;
-    this.scene.tweens.killTweensOf(proj);
-    proj.setTexture('projectile_player')
+    const p = proj;
+    this.scene.tweens.killTweensOf(p);
+    const frame = projectileFrame('projectile_player', toX - fromX, toY - fromY);
+    setTex(p, hasTex(this.scene, frame.key) ? frame.key : 'projectile_player')
+      .setAngle(frame.angle)
       .setTint(0xff5533)
       .setVisible(true)
       .setAlpha(1)
       .setPosition(fromX * TILE + TILE / 2, fromY * TILE + TILE / 2);
     this.scene.tweens.add({
-      targets: proj,
+      targets: p,
       x: toX * TILE + TILE / 2,
       y: toY * TILE + TILE / 2,
       duration: 140,
       ease: 'Linear',
       onComplete: () => {
-        proj.setVisible(false);
+        p.setVisible(false);
         this.spawnFx(toX, toY, 'fx_impact', TILE, 250);
       },
     });
@@ -519,20 +673,30 @@ export class RenderSystem {
   }
 
   spawnFx(x: number, y: number, key: string, size: number = TILE, duration: number = 300) {
-    if (!this.scene.textures.exists(key)) return;
-    const img = this.scene.add.image(x * TILE + TILE / 2, y * TILE + TILE / 2, key)
-      .setDepth(12)
+    if (!hasTex(this.scene, key)) return;
+    // Pool de imagens de efeito: evita criar/destruir um GameObject a cada golpe.
+    let img = this.fxPool.find(i => !i.visible);
+    if (!img) {
+      img = addImage(this.scene, 0, 0, key).setDepth(12);
+      this.fxPool.push(img);
+    }
+    const fx = img;
+    this.scene.tweens.killTweensOf(fx);
+    setTex(fx, key)
+      .setPosition(x * TILE + TILE / 2, y * TILE + TILE / 2)
+      .setAlpha(1)
+      .setVisible(true)
       .setDisplaySize(size, size);
-    const sx = img.scaleX;
-    const sy = img.scaleY;
+    const sx = fx.scaleX;
+    const sy = fx.scaleY;
     this.scene.tweens.add({
-      targets: img,
+      targets: fx,
       alpha: 0,
       scaleX: sx * 1.4,
       scaleY: sy * 1.4,
       duration,
       ease: 'Quad.easeOut',
-      onComplete: () => img.destroy(),
+      onComplete: () => fx.setVisible(false),
     });
   }
 

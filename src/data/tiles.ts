@@ -6,10 +6,16 @@ export enum TileType {
   TRAP = 4,
   ALTAR = 5,
   BURNED = 6,
+  /** Armadilha ainda armada, mas já detectada pelo jogador. */
+  TRAP_REVEALED = 7,
 }
 
-const WALKABLE_TILES = new Set([TileType.FLOOR, TileType.STAIRS_DOWN, TileType.STAIRS_UP, TileType.TRAP, TileType.ALTAR, TileType.BURNED]);
-const TRANSPARENT_TILES = new Set([TileType.FLOOR, TileType.STAIRS_DOWN, TileType.STAIRS_UP, TileType.TRAP, TileType.ALTAR, TileType.BURNED]);
+const WALKABLE_TILES = new Set([TileType.FLOOR, TileType.STAIRS_DOWN, TileType.STAIRS_UP, TileType.TRAP, TileType.ALTAR, TileType.BURNED, TileType.TRAP_REVEALED]);
+const TRANSPARENT_TILES = new Set([TileType.FLOOR, TileType.STAIRS_DOWN, TileType.STAIRS_UP, TileType.TRAP, TileType.ALTAR, TileType.BURNED, TileType.TRAP_REVEALED]);
+
+export function isArmedTrap(type: TileType): boolean {
+  return type === TileType.TRAP || type === TileType.TRAP_REVEALED;
+}
 
 export function tileName(type: TileType): string {
   switch (type) {
@@ -20,6 +26,7 @@ export function tileName(type: TileType): string {
     case TileType.TRAP: return 'trap';
     case TileType.ALTAR: return 'altar';
     case TileType.BURNED: return 'burned';
+    case TileType.TRAP_REVEALED: return 'trap_revealed';
   }
 }
 

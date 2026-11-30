@@ -42,3 +42,22 @@ describe('randomEnemyTemplate', () => {
     expect(floor1.minFloor).toBeLessThanOrEqual(1);
   });
 });
+
+describe('elites e conteúdo dos andares altos', async () => {
+  const { Enemy, makeElite } = await import('../entities/Enemy');
+  it('elite fica mais forte, marcado no nome e dá XP em dobro', () => {
+    const e = new Enemy(ENEMY_TEMPLATES[0], 1, 1);
+    const xp = e.xpValue;
+    const hp = e.maxHp;
+    makeElite(e);
+    expect(e.isElite).toBe(true);
+    expect(e.name).toContain('[ELITE]');
+    expect(e.maxHp).toBeGreaterThan(hp);
+    expect(e.hp).toBe(e.maxHp);
+    expect(e.xpValue).toBe(xp * 2);
+  });
+
+  it('há inimigos novos depois do andar 15', () => {
+    expect(ENEMY_TEMPLATES.filter(t => t.minFloor > 15).length).toBeGreaterThanOrEqual(2);
+  });
+});

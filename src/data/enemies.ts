@@ -12,6 +12,12 @@ export interface EnemyTemplate {
   rangedRange?: number;
   fleeDistance?: number;
   splitOnDeath?: string;
+  /** Ações por turno (padrão 1). */
+  speed?: number;
+  /** Tint aplicado ao sprite (variações que reaproveitam um sprite existente). */
+  tint?: number;
+  /** Descrição curta mostrada no compêndio. */
+  note?: string;
 }
 
 export const ENEMY_TEMPLATES: EnemyTemplate[] = [
@@ -64,6 +70,7 @@ export const ENEMY_TEMPLATES: EnemyTemplate[] = [
     defense: 2,
     color: 0x44aaff,
     textureKey: 'enemy_malware',
+    tint: 0x44aaff,
     behavior: 'ranged',
     minFloor: 15,
     rangedRange: 7,
@@ -89,6 +96,32 @@ export const ENEMY_TEMPLATES: EnemyTemplate[] = [
     behavior: 'splitter',
     minFloor: 8,
     splitOnDeath: 'fragment',
+  },
+  {
+    name: 'keylogger.sys',
+    hp: 9,
+    attack: 4,
+    defense: 1,
+    color: 0x55ffee,
+    textureKey: 'enemy_spyware',
+    tint: 0x55ffee,
+    behavior: 'melee',
+    minFloor: 18,
+    speed: 1.5,
+    note: 'Rápido: age 3 vezes a cada 2 turnos',
+  },
+  {
+    name: 'firmware.rom',
+    hp: 26,
+    attack: 7,
+    defense: 5,
+    color: 0x8899ff,
+    textureKey: 'enemy_trojan',
+    tint: 0x8899ff,
+    behavior: 'melee',
+    minFloor: 22,
+    speed: 0.5,
+    note: 'Blindado e lento: age em turnos alternados',
   },
 ];
 

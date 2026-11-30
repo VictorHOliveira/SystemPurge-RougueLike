@@ -9,6 +9,7 @@ import { PauseScene } from './scenes/PauseScene';
 import { KeyBindScene } from './scenes/KeyBindScene';
 import { ConfigScene } from './scenes/ConfigScene';
 import { AudioScene } from './scenes/AudioScene';
+import { MotionScene } from './scenes/MotionScene';
 import { CompendiumScene } from './scenes/CompendiumScene';
 import { GameOverScene } from './scenes/GameOverScene';
 import { ClassUnlockScene } from './scenes/ClassUnlockScene';
@@ -24,10 +25,11 @@ const config: Phaser.Types.Core.GameConfig = {
   render: {
     powerPreference: 'high-performance',
   },
-  scene: [BootScene, MainMenuScene, ClassSelectScene, GameScene, HUDScene, UpgradeScene, PauseScene, KeyBindScene, ConfigScene, AudioScene, GameOverScene, ShopScene, ClassUnlockScene, CompendiumScene],
+  scene: [BootScene, MainMenuScene, ClassSelectScene, GameScene, HUDScene, UpgradeScene, PauseScene, KeyBindScene, ConfigScene, AudioScene, MotionScene, GameOverScene, ShopScene, ClassUnlockScene, CompendiumScene],
   scale: {
     mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_VERTICALLY,
+    // O Phaser centraliza o canvas nos dois eixos (sem deslocamentos manuais no CSS).
+    autoCenter: Phaser.Scale.CENTER_BOTH,
   },
 };
 

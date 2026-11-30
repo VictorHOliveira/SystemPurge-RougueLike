@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { addImage, hasTex } from '../assets';
 import { META_UPGRADES, getMetaCost } from '../data/metaUpgrades';
 import { PURCHASABLE_ABILITIES } from '../data/purchasableAbilities';
 import { loadMeta, saveMeta } from '../utils/metaSave';
@@ -56,8 +57,8 @@ export class ShopScene extends Phaser.Scene {
       fontStyle: 'bold',
     }).setOrigin(0.5).setShadow(0, 0, COLORS.gold, 12, false, true);
 
-    if (this.textures.exists('ui_icon_bits')) {
-      this.bitsIcon = this.add.image(0, 78, 'ui_icon_bits').setDisplaySize(18, 18);
+    if (hasTex(this, 'ui_icon_bits')) {
+      this.bitsIcon = addImage(this, 0, 78, 'ui_icon_bits').setDisplaySize(18, 18);
     }
     this.bitsText = this.add.text(512, 78, '', {
       fontFamily: FONT,
@@ -143,7 +144,7 @@ export class ShopScene extends Phaser.Scene {
       this.container.add(bg);
 
       if (item.icon) {
-        const icon = this.add.image(184, y + ROW_H / 2 - 2, item.icon).setDisplaySize(20, 20);
+        const icon = addImage(this, 184, y + ROW_H / 2 - 2, item.icon).setDisplaySize(20, 20);
         this.container.add(icon);
       }
 

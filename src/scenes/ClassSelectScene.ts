@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { addImage, hasTex } from '../assets';
 import { CLASSES } from '../data/classes';
 import { sound } from '../audio/SoundManager';
 import { loadBindings, displayKey } from '../data/keybindings';
@@ -83,15 +84,15 @@ export class ClassSelectScene extends Phaser.Scene {
     const w = CARD_W;
     const h = CARD_H;
 
-    if (this.textures.exists('ui_class_card_frame')) {
-      this.add.image(cx + w / 2, y + h / 2, 'ui_class_card_frame').setDisplaySize(w, h);
+    if (hasTex(this, 'ui_class_card_frame')) {
+      addImage(this, cx + w / 2, y + h / 2, 'ui_class_card_frame').setDisplaySize(w, h);
     }
 
     const card = this.add.graphics();
     this.cardGraphics.push(card);
 
     const hdKey = `${c.textureKey}_hd`;
-    const sprite = this.add.image(cx + w / 2, y + 76, this.textures.exists(hdKey) ? hdKey : c.textureKey);
+    const sprite = addImage(this, cx + w / 2, y + 76, hasTex(this, hdKey) ? hdKey : c.textureKey);
     sprite.setDisplaySize(72, 72);
 
     this.add.text(cx + w / 2, y + 122, c.name, {

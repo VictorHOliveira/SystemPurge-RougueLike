@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { addImage } from '../assets';
 import { Upgrade, UPGRADE_ICONS } from '../data/upgrades';
 import { ItemDef } from '../data/items';
 import { trackEvent } from '../analytics';
@@ -192,7 +193,7 @@ export class UpgradeScene extends Phaser.Scene {
     });
 
     if (opt.icon) {
-      this.add.image(cx - w / 2 + 54, y + 37, opt.icon).setDisplaySize(22, 22);
+      addImage(this, cx - w / 2 + 54, y + 37, opt.icon).setDisplaySize(22, 22);
     }
 
     this.add.text(cx - w / 2 + 78, y + 10, opt.tag, {

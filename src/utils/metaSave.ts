@@ -3,6 +3,7 @@ const STORAGE_KEY = 'systempurge_meta';
 export const BITS_PER_FLOOR = 10;
 export const BITS_PER_KILL = 2;
 export const BITS_BOSS_BONUS = 50;
+export const BITS_PER_ELITE = 5;
 
 export interface MetaProgress {
   bits: number;
@@ -41,6 +42,6 @@ export function saveMeta(meta: MetaProgress): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(meta));
 }
 
-export function calcBitsEarned(floor: number, kills: number, bossKilled: boolean): number {
-  return floor * BITS_PER_FLOOR + kills * BITS_PER_KILL + (bossKilled ? BITS_BOSS_BONUS : 0);
+export function calcBitsEarned(floor: number, kills: number, bossKilled: boolean, eliteKills: number = 0): number {
+  return floor * BITS_PER_FLOOR + kills * BITS_PER_KILL + (bossKilled ? BITS_BOSS_BONUS : 0) + eliteKills * BITS_PER_ELITE;
 }

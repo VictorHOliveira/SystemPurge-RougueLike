@@ -50,7 +50,9 @@ export class BGMPlayer {
   private masterGain: GainNode;
   private bassOsc: OscillatorNode | null = null;
   private bassGain: GainNode | null = null;
-  private timeoutId: number | null = null;
+  private schedulerId: number | null = null;
+  /** Momento (no relógio do AudioContext) da próxima nota a agendar. */
+  private nextNoteTime = 0;
   private stepIndex = 0;
   private active = false;
   private currentTrack: TrackDef | null = null;
@@ -93,10 +95,7 @@ export class BGMPlayer {
     this.currentTrack = null;
     this.stepIndex = 0;
     this.pausedStep = 0;
-    if (this.timeoutId !== null) {
-      clearTimeout(this.timeoutId);
-      this.timeoutId = null;
-    }
+    this.stopScheduler();
     this.stopBass();
   }
 
@@ -104,10 +103,7 @@ export class BGMPlayer {
     if (!this.active || !this.currentTrack) return;
     this.active = false;
     this.pausedStep = this.stepIndex;
-    if (this.timeoutId !== null) {
-      clearTimeout(this.timeoutId);
-      this.timeoutId = null;
-    }
+    this.stopScheduler();
     this.stopBass();
   }
 
@@ -149,22 +145,46 @@ export class BGMPlayer {
     }
   }
 
+  /**
+   * Agendamento com "lookahead": um timer leve acorda a cada 40 ms e agenda no
+   * relógio do áudio todas as notas dos próximos 150 ms. O tempo musical passa a
+   * depender do AudioContext (preciso), não da pontualidade do setTimeout.
+   */
   private scheduleNext(track: TrackDef): void {
-    if (!this.active) return;
-
-    const stepDuration = 60 / track.bpm / (track.groove / 4);
-    const freq = track.notes[this.stepIndex];
-    this.stepIndex = (this.stepIndex + 1) % track.notes.length;
-
-    if (freq > 0) {
-      this.playNote(freq, track.oscType, track.noteGain, stepDuration * track.noteDuration);
-    }
-
-    this.timeoutId = window.setTimeout(() => this.scheduleNext(track), stepDuration * 1000);
+    this.stopScheduler();
+    this.nextNoteTime = this.ctx.currentTime + 0.05;
+    this.schedulerId = window.setInterval(() => this.tick(track), BGMPlayer.TICK_MS);
+    this.tick(track);
   }
 
-  private playNote(freq: number, type: OscillatorType, gain: number, dur: number): void {
+  private static readonly TICK_MS = 40;
+  private static readonly LOOKAHEAD_S = 0.15;
+
+  private tick(track: TrackDef): void {
+    if (!this.active || this.currentTrack !== track) return;
+    const stepDuration = 60 / track.bpm / (track.groove / 4);
     const now = this.ctx.currentTime;
+    // Se a aba ficou em segundo plano, não despeja uma rajada de notas atrasadas.
+    if (this.nextNoteTime < now - stepDuration) this.nextNoteTime = now + 0.02;
+    while (this.nextNoteTime < now + BGMPlayer.LOOKAHEAD_S) {
+      const freq = track.notes[this.stepIndex];
+      this.stepIndex = (this.stepIndex + 1) % track.notes.length;
+      if (freq > 0) {
+        this.playNote(freq, track.oscType, track.noteGain, stepDuration * track.noteDuration, this.nextNoteTime);
+      }
+      this.nextNoteTime += stepDuration;
+    }
+  }
+
+  private stopScheduler(): void {
+    if (this.schedulerId !== null) {
+      clearInterval(this.schedulerId);
+      this.schedulerId = null;
+    }
+  }
+
+  private playNote(freq: number, type: OscillatorType, gain: number, dur: number, when: number): void {
+    const now = Math.max(when, this.ctx.currentTime);
     const osc = this.ctx.createOscillator();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);

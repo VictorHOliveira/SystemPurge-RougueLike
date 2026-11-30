@@ -36,3 +36,15 @@ describe('tileIsTransparent', () => {
     expect(tileIsTransparent(TileType.FLOOR)).toBe(true);
   });
 });
+
+describe('armadilhas detectadas', async () => {
+  const { isArmedTrap } = await import('../data/tiles');
+  it('TRAP_REVEALED continua armada, andável e transparente', () => {
+    expect(isArmedTrap(TileType.TRAP_REVEALED)).toBe(true);
+    expect(isArmedTrap(TileType.TRAP)).toBe(true);
+    expect(isArmedTrap(TileType.BURNED)).toBe(false);
+    expect(tileIsWalkable(TileType.TRAP_REVEALED)).toBe(true);
+    expect(tileIsTransparent(TileType.TRAP_REVEALED)).toBe(true);
+    expect(tileName(TileType.TRAP_REVEALED)).toBe('trap_revealed');
+  });
+});

@@ -4,7 +4,7 @@ import { MAP_W, MAP_H } from '../constants';
 import { TileType } from '../data/tiles';
 import { FRAGMENT_TEMPLATE, randomEnemyTemplate, BOSS_TEMPLATE, MINIBOSS_TEMPLATE } from '../data/enemies';
 import { getClassById } from '../data/classes';
-import { Enemy } from '../entities/Enemy';
+import { Enemy, makeElite } from '../entities/Enemy';
 import { Player } from '../entities/Player';
 import { FOVSystem } from './FOV';
 import { TurnSystem } from './TurnSystem';
@@ -44,10 +44,15 @@ export class FloorGenerator {
       [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
     }
     let spawned = 0;
+    const { player, enemies, chests } = this.state;
     for (const [dx, dy] of dirs) {
       if (spawned >= 2) break;
       const nx = x + dx;
       const ny = y + dy;
+      // Não nasce em cima do jogador, de outro inimigo vivo ou de um baú fechado.
+      if (player.x === nx && player.y === ny) continue;
+      if (enemies.some(o => o.isAlive && o.x === nx && o.y === ny)) continue;
+      if (chests.get(`${nx},${ny}`) === false) continue;
       if (this.state.map.isInBounds(nx, ny) && this.state.map.tiles[ny][nx] === TileType.FLOOR) {
         const e = new Enemy(FRAGMENT_TEMPLATE, nx, ny);
         e.setTarget(this.state.player.x, this.state.player.y);
@@ -145,6 +150,12 @@ export class FloorGenerator {
   }
 
   private spawnEnemies(rooms: GameMap['rooms'], corridorTiles: { x: number; y: number }[], floorMult: number, occupiedPositions: Set<number>) {
+    // Jogador e baús nunca recebem inimigos em cima.
+    occupiedPositions.add(this.state.player.y * MAP_W + this.state.player.x);
+    for (const key of this.state.chests.keys()) {
+      const [cx, cy] = key.split(',').map(Number);
+      occupiedPositions.add(cy * MAP_W + cx);
+    }
     for (let i = 1; i < rooms.length; i++) {
       const r = rooms[i];
       if (r.cx === this.state.player.x && r.cy === this.state.player.y) continue;
@@ -154,6 +165,7 @@ export class FloorGenerator {
 
       for (let e = 0; e < spawnCount; e++) {
         const pos = this.randomSpawnPos(r, e, occupiedPositions);
+        if (!pos) break; // sala cheia: não empilha inimigos no mesmo tile
         occupiedPositions.add(pos.y * MAP_W + pos.x);
         this.createEnemy(pos, i, floorMult);
       }
@@ -234,16 +246,24 @@ export class FloorGenerator {
     return Math.min(5, 1 + Math.floor(this.state.player.floor / 3));
   }
 
-  private randomSpawnPos(r: { x: number; y: number; w: number; h: number; cx: number; cy: number }, eIdx: number, occupiedPositions: Set<number>): { x: number; y: number } {
-    if (eIdx === 0) return { x: r.cx, y: r.cy };
+  private randomSpawnPos(r: { x: number; y: number; w: number; h: number; cx: number; cy: number }, eIdx: number, occupiedPositions: Set<number>): { x: number; y: number } | null {
+    const free = (x: number, y: number) =>
+      !occupiedPositions.has(y * MAP_W + x) && this.state.map.tiles[y]?.[x] === TileType.FLOOR;
+    if (eIdx === 0 && free(r.cx, r.cy)) return { x: r.cx, y: r.cy };
     const maxX = Math.max(1, r.w - 2);
     const maxY = Math.max(1, r.h - 2);
     for (let attempt = 0; attempt < 10; attempt++) {
       const tx = r.x + 1 + Math.floor(Math.random() * maxX);
       const ty = r.y + 1 + Math.floor(Math.random() * maxY);
-      if (!occupiedPositions.has(ty * MAP_W + tx)) return { x: tx, y: ty };
+      if (free(tx, ty)) return { x: tx, y: ty };
     }
-    return { x: r.cx, y: r.cy };
+    // Varredura completa da sala antes de desistir.
+    for (let ty = r.y; ty < r.y + r.h; ty++) {
+      for (let tx = r.x; tx < r.x + r.w; tx++) {
+        if (free(tx, ty)) return { x: tx, y: ty };
+      }
+    }
+    return null;
   }
 
   private createEnemy(pos: { x: number; y: number }, roomIdx: number, floorMult: number) {
@@ -280,11 +300,7 @@ export class FloorGenerator {
       };
       const e = new Enemy(scaled, pos.x, pos.y);
       if (roomIdx !== -1 && Math.random() < 0.15) {
-        e.isElite = true;
-        e.maxHp = Math.ceil(e.maxHp * 1.5);
-        e.hp = e.maxHp;
-        e.attack = Math.ceil(e.attack * 1.3);
-        e.defense = Math.ceil(e.defense * 1.2);
+        makeElite(e);
       }
       e.setTarget(this.state.player.x, this.state.player.y);
       this.state.enemies.push(e);

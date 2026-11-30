@@ -38,3 +38,42 @@ describe('trap damage', () => {
     expect(TRAP_DMG_MIN).toBeLessThanOrEqual(TRAP_DMG_MAX);
   });
 });
+
+describe('adjacência em 8 direções', async () => {
+  const { isAdjacent8, chebyshev } = await import('../constants');
+  it('diagonal conta como adjacente', () => {
+    expect(isAdjacent8(0, 0, 1, 1)).toBe(true);
+    expect(isAdjacent8(0, 0, 0, 1)).toBe(true);
+    expect(isAdjacent8(0, 0, 0, 0)).toBe(false);
+    expect(isAdjacent8(0, 0, 2, 1)).toBe(false);
+    expect(chebyshev(0, 0, 3, -2)).toBe(3);
+  });
+});
+
+describe('facingFromDelta', async () => {
+  const { facingFromDelta } = await import('../constants');
+  it('mapeia a direção do movimento para o lado que o personagem olha', () => {
+    expect(facingFromDelta(1, 0)).toBe('right');
+    expect(facingFromDelta(-1, 0)).toBe('left');
+    expect(facingFromDelta(0, -1)).toBe('up');
+    expect(facingFromDelta(0, 1)).toBe('down');
+    expect(facingFromDelta(1, -1)).toBe('right');
+    expect(facingFromDelta(0, 0)).toBeNull();
+  });
+});
+
+describe('projectileFrame', async () => {
+  const { projectileFrame } = await import('../constants');
+  it('usa um sprite por direção cardeal, sem girar', () => {
+    expect(projectileFrame('p', 1, 0)).toEqual({ key: 'p', angle: 0 });
+    expect(projectileFrame('p', -1, 0)).toEqual({ key: 'p_left', angle: 0 });
+    expect(projectileFrame('p', 0, -1)).toEqual({ key: 'p_up', angle: 0 });
+    expect(projectileFrame('p', 0, 1)).toEqual({ key: 'p_down', angle: 0 });
+  });
+  it('nas diagonais gira o sprite horizontal mais próximo', () => {
+    expect(projectileFrame('p', 1, 1)).toEqual({ key: 'p', angle: 45 });
+    expect(projectileFrame('p', 1, -1)).toEqual({ key: 'p', angle: -45 });
+    expect(projectileFrame('p', -1, 1)).toEqual({ key: 'p_left', angle: -45 });
+    expect(projectileFrame('p', -1, -1)).toEqual({ key: 'p_left', angle: 45 });
+  });
+});
