@@ -1,0 +1,9 @@
+"lang"
+{
+	"Language"	"english"
+	"Tokens"
+	{
+		"#InMenu"	"In the main menu"
+		"#InRun"	"Floor %floor% · %playerclass%"
+	}
+}

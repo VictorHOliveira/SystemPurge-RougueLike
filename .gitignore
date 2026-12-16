@@ -7,3 +7,10 @@ Thumbs.db
 src-backup-*/
 
 _to_delete/
+SystemPurge-Desktop/node_modules/
+SystemPurge-Desktop/app/
+SystemPurge-Desktop/release/
+SystemPurge-Desktop/release-demo/
+SystemPurge-Desktop/steam/steampipe/out/
+SystemPurge-Desktop/steam/steampipe/output/
+SystemPurge-Desktop/itch/

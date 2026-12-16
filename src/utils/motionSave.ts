@@ -1,3 +1,5 @@
+import { storage } from '../platform/storage';
+
 const STORAGE_KEY = 'systempurge_motion';
 
 export interface MotionSettings {
@@ -20,7 +22,7 @@ export function loadMotionSettings(): MotionSettings {
   if (cached) return { ...cached };
   let result = { ...MOTION_DEFAULTS };
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = storage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       result = {
@@ -36,7 +38,7 @@ export function loadMotionSettings(): MotionSettings {
 export function saveMotionSettings(s: MotionSettings): void {
   cached = { cameraSmoothing: clampLevel(s.cameraSmoothing), stepBob: s.stepBob };
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cached));
+    storage.setItem(STORAGE_KEY, JSON.stringify(cached));
   } catch { }
 }
 

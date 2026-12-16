@@ -1,3 +1,5 @@
+import { storage } from '../platform/storage';
+
 const STORAGE_KEY = 'systempurge_audio';
 
 export interface AudioSettings {
@@ -9,7 +11,7 @@ const DEFAULTS: AudioSettings = { musicVolume: 0.25, sfxVolume: 0.5 };
 
 export function loadAudioSettings(): AudioSettings {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = storage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
@@ -23,6 +25,6 @@ export function loadAudioSettings(): AudioSettings {
 
 export function saveAudioSettings(s: AudioSettings): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+    storage.setItem(STORAGE_KEY, JSON.stringify(s));
   } catch { }
 }

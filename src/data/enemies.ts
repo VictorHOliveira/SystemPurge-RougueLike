@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 export type EnemyBehavior = 'melee' | 'ranged' | 'suicide' | 'splitter';
 
 export interface EnemyTemplate {
@@ -108,7 +109,7 @@ export const ENEMY_TEMPLATES: EnemyTemplate[] = [
     behavior: 'melee',
     minFloor: 18,
     speed: 1.5,
-    note: 'Rápido: age 3 vezes a cada 2 turnos',
+    note: tr`Rápido: age 3 vezes a cada 2 turnos`,
   },
   {
     name: 'firmware.rom',
@@ -121,7 +122,7 @@ export const ENEMY_TEMPLATES: EnemyTemplate[] = [
     behavior: 'melee',
     minFloor: 22,
     speed: 0.5,
-    note: 'Blindado e lento: age em turnos alternados',
+    note: tr`Blindado e lento: age em turnos alternados`,
   },
 ];
 

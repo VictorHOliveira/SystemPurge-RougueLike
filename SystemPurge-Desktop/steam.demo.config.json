@@ -1,0 +1,4 @@
+{
+  "appId": 0,
+  "_comment": "App ID da DEMO na Steam (a demo é um app separado, criado em Steamworks > App Admin > Demo). Com 0 a demo roda sem Steam."
+}

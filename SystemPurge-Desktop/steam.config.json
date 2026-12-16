@@ -1,0 +1,4 @@
+{
+  "appId": 0,
+  "_comment": "Coloque aqui o App ID que a Steam der ao jogo (Steamworks > App Admin). Com 0 o jogo roda sem Steam (desenvolvimento, itch.io). Ao abrir pela Steam o App ID também vem da própria Steam (variável SteamAppId)."
+}

@@ -15,6 +15,7 @@ import { MessageLog } from '../ui/MessageLog';
 import { showToast } from '../ui/Toast';
 import { COLORS } from '../theme';
 import type { ClassAbility } from '../data/classes';
+import { tr } from '../i18n';
 
 function rewardUpgrades(rolled: RewardOption[]): Upgrade[] {
   return rolled.filter(r => r.kind === 'upgrade').map(r => ALL_UPGRADES.find(u => u.id === r.id)!).filter(Boolean);
@@ -109,7 +110,7 @@ export class ActionSystem {
         const healAmount = Math.max(1, Math.floor(player.maxHp * HEALTH_PATCH_HEAL_PERCENT));
         const healed = player.heal(healAmount);
         this.callbacks.spawnFx?.(player.x, player.y, 'fx_heal', TILE, 400);
-        messageLog.add(`Usou Patch de Saúde: +${healed} HP.`);
+        messageLog.add(tr`Usou Patch de Saúde: +${healed} HP.`);
         break;
       }
       case 'network_pulse': {
@@ -123,7 +124,7 @@ export class ActionSystem {
           if (!e.isAlive) this.callbacks.onEnemyDeath(e);
         }
         this.callbacks.spawnFx?.(player.x, player.y, 'fx_explosion', TILE * 3, 450);
-        messageLog.add(`Pulso de Rede: ${totalDmg} de dano total.`);
+        messageLog.add(tr`Pulso de Rede: ${totalDmg} de dano total.`);
         break;
       }
       case 'packet_sniffer':
@@ -136,10 +137,10 @@ export class ActionSystem {
         }
         fov.compute(map, player.x, player.y);
         this.callbacks.onMapRevealed?.();
-        messageLog.add('Packet Sniffer: mapa e armadilhas do andar revelados.');
+        messageLog.add(tr`Packet Sniffer: mapa e armadilhas do andar revelados.`);
         showToast(this.scene, {
-          title: 'MAPA DO ANDAR REVELADO',
-          detail: `/system/${player.floor} — todo o mapa agora está visível`,
+          title: tr`MAPA DO ANDAR REVELADO`,
+          detail: tr`/system/${player.floor} — todo o mapa agora está visível`,
           color: COLORS.statVis,
         });
         break;
@@ -147,13 +148,13 @@ export class ActionSystem {
         player.tempAtkBonus = OVERCLOCK_ATK_BONUS;
         player.tempAtkCharges = OVERCLOCK_DURATION;
         this.callbacks.spawnFx?.(player.x, player.y, 'fx_levelup', 48, 500);
-        messageLog.add(`Overclock Inject: ATQ +${OVERCLOCK_ATK_BONUS} por ${OVERCLOCK_DURATION} ataques.`);
+        messageLog.add(tr`Overclock Inject: ATQ +${OVERCLOCK_ATK_BONUS} por ${OVERCLOCK_DURATION} ataques.`);
         break;
       case 'defrag_shield':
         player.tempDefBonus = DEFRAG_DEF_BONUS;
         player.tempDefCharges = DEFRAG_DURATION;
         this.callbacks.spawnFx?.(player.x, player.y, 'fx_shield', TILE, 400);
-        messageLog.add(`Defrag Shield: DEF +${DEFRAG_DEF_BONUS} por ${DEFRAG_DURATION} ataques.`);
+        messageLog.add(tr`Defrag Shield: DEF +${DEFRAG_DEF_BONUS} por ${DEFRAG_DURATION} ataques.`);
         break;
     }
 
@@ -220,11 +221,11 @@ export class ActionSystem {
       player.consumeAttackCharges();
       hitCount++;
       this.callbacks.spawnParticles(e.x, e.y, 0x00ff88, 5);
-      messageLog.add(`${e.name} atingido por ${dmg}.`);
+      messageLog.add(tr`${e.name} atingido por ${dmg}.`);
       sound.play('enemy_hit');
       if (!e.isAlive) this.callbacks.onEnemyDeath(e);
     }
-    messageLog.add(`Varredura: ${hitCount} inimigo(s) atingido(s).`);
+    messageLog.add(tr`Varredura: ${hitCount} inimigo(s) atingido(s).`);
     this.callbacks.spawnFx?.(player.x, player.y, 'fx_slash', TILE * 2.2, 300);
 
     const ring = this.getRing();
@@ -261,7 +262,7 @@ export class ActionSystem {
       }
     }
     if (bestDist === Infinity) {
-      messageLog.add('Rajada de Pacotes: nenhum alvo.');
+      messageLog.add(tr`Rajada de Pacotes: nenhum alvo.`);
       return;
     }
 
@@ -293,7 +294,7 @@ export class ActionSystem {
           completed++;
           if (completed === shots.length) {
             this.callbacks.onAnimationEnd();
-            messageLog.add(`Rajada de Pacotes: ${hitIds.size} alvo(s) atingido(s).`);
+            messageLog.add(tr`Rajada de Pacotes: ${hitIds.size} alvo(s) atingido(s).`);
             this.callbacks.endTurn();
           }
         },
@@ -303,7 +304,7 @@ export class ActionSystem {
 
   private doDefenseBuff(ability: ClassAbility, player: Player, messageLog: MessageLog) {
     player.defenseBuffCharges = ability.duration ?? 3;
-    messageLog.add(`Criptografia Total: dano reduzido 50% por ${player.defenseBuffCharges} ataques.`);
+    messageLog.add(tr`Criptografia Total: dano reduzido 50% por ${player.defenseBuffCharges} ataques.`);
   }
 
   private doAoeDamage(ability: ClassAbility, player: Player, enemies: Enemy[], messageLog: MessageLog, enemyBleeds: Map<string, { ticks: number; damage: number }>) {
@@ -319,7 +320,7 @@ export class ActionSystem {
       player.consumeAttackCharges();
       totalDmg += dmg;
       hitCount++;
-      messageLog.add(`${e.name} atingido por ${dmg}.`);
+      messageLog.add(tr`${e.name} atingido por ${dmg}.`);
       this.callbacks.spawnParticles(e.x, e.y, 0xff44aa, 4);
       sound.play('enemy_hit');
       if (ability.duration && ability.duration > 0) {
@@ -327,7 +328,7 @@ export class ActionSystem {
       }
       if (!e.isAlive) this.callbacks.onEnemyDeath(e);
     }
-    messageLog.add(`Overflow: ${hitCount} inimigo(s) atingido(s), ${totalDmg} de dano total.`);
+    messageLog.add(tr`Overflow: ${hitCount} inimigo(s) atingido(s), ${totalDmg} de dano total.`);
     this.callbacks.spawnFx?.(player.x, player.y, 'fx_explosion', TILE * (aoeRange * 2 + 1), 450);
     const cx = player.x * TILE + TILE / 2;
     const cy = player.y * TILE + TILE / 2;
@@ -366,12 +367,12 @@ export class ActionSystem {
     if (target) {
       const dmg = target.takeDamage(ability.damage ?? 10);
       player.consumeAttackCharges();
-      messageLog.add(`${ability.name}: ${dmg} de dano.`);
+      messageLog.add(tr`${ability.name}: ${dmg} de dano.`);
       this.callbacks.spawnParticles(target.x, target.y, 0x66ff66, 4);
       sound.play('enemy_hit');
       if (ability.duration && ability.duration > 0) {
         enemyBleeds.set(target.id, { ticks: ability.duration, damage: BLEED_DAMAGE });
-        messageLog.add(`${target.name} sangrando (${BLEED_DAMAGE} por ${ability.duration} turnos).`);
+        messageLog.add(tr`${target.name} sangrando (${BLEED_DAMAGE} por ${ability.duration} turnos).`);
       }
       if (!target.isAlive) this.callbacks.onEnemyDeath(target);
       const beam = this.getBeam();
@@ -387,7 +388,7 @@ export class ActionSystem {
         onComplete: () => { beam.clear(); beam.setVisible(false); },
       });
     } else {
-      messageLog.add('Nenhum inimigo alcançável.');
+      messageLog.add(tr`Nenhum inimigo alcançável.`);
     }
   }
 
@@ -396,20 +397,20 @@ export class ActionSystem {
     const healAmt = Math.max(1, Math.floor(missing * 0.5));
     player.heal(healAmt);
     this.callbacks.spawnFx?.(player.x, player.y, 'fx_heal', TILE, 450);
-    messageLog.add(`Restaura\u00e7\u00e3o de Sistema: +${healAmt} HP.`);
+    messageLog.add(tr`Restaura\u00e7\u00e3o de Sistema: +${healAmt} HP.`);
   }
 
   private doSelfBuff(ability: ClassAbility, player: Player, messageLog: MessageLog) {
     player.tempAtkMultiplier = ability.damage ?? 2;
     player.tempAtkBonus = 0;
     player.tempAtkCharges = ability.duration ?? 10;
-    messageLog.add(`Sobrecarga de Kernel: ATQ \u00d7${player.tempAtkMultiplier} por ${player.tempAtkCharges} ataques.`);
+    messageLog.add(tr`Sobrecarga de Kernel: ATQ \u00d7${player.tempAtkMultiplier} por ${player.tempAtkCharges} ataques.`);
   }
 
   private doShield(ability: ClassAbility, player: Player, messageLog: MessageLog) {
     player.shieldCharges = ability.duration ?? 2;
     this.callbacks.spawnFx?.(player.x, player.y, 'fx_shield', TILE, 450);
-    messageLog.add(`Barreira de Protocolo: ${player.shieldCharges} ataques ser\u00e3o absorvidos.`);
+    messageLog.add(tr`Barreira de Protocolo: ${player.shieldCharges} ataques ser\u00e3o absorvidos.`);
   }
 
   private doKnockback(ability: ClassAbility, player: Player, enemies: Enemy[], messageLog: MessageLog) {
@@ -432,13 +433,13 @@ export class ActionSystem {
         }
       }
     }
-    messageLog.add(`Pulso de Emerg\u00eancia: ${pushed} inimigo(s) empurrado(s).`);
+    messageLog.add(tr`Pulso de Emerg\u00eancia: ${pushed} inimigo(s) empurrado(s).`);
   }
 
   private doReflectBuff(ability: ClassAbility, player: Player, messageLog: MessageLog) {
     player.reflectBuffCharges = ability.duration ?? 2;
     this.callbacks.spawnFx?.(player.x, player.y, 'fx_shield', TILE, 450);
-    messageLog.add(`Espelhamento: 100% de refletir dano por ${player.reflectBuffCharges} ataques.`);
+    messageLog.add(tr`Espelhamento: 100% de refletir dano por ${player.reflectBuffCharges} ataques.`);
   }
 
   openChest(x: number, y: number) {
@@ -453,7 +454,7 @@ export class ActionSystem {
 
     const rolled = rollRewards(player.acquiredUpgrades, player.freeSlots(), 3, this.state.classId);
     if (rolled.length === 0) {
-      messageLog.add('Baú vazio.');
+      messageLog.add(tr`Baú vazio.`);
       return;
     }
 
@@ -473,12 +474,12 @@ export class ActionSystem {
         if (kind === 'upgrade') {
           player.applyUpgrade(id);
           const upg = ALL_UPGRADES.find(u => u.id === id);
-          if (upg) messageLog.add(`Baú: ${upg.name} (${upg.description})`);
+          if (upg) messageLog.add(tr`Baú: ${upg.name} (${upg.description})`);
           this.state.fov.setRadius(player.effectiveFov);
         } else {
           player.addItem(id);
           const item = ALL_ITEMS.find(i => i.id === id);
-          if (item) messageLog.add(`Baú: ${item.name} — adicionado ao inventário.`);
+          if (item) messageLog.add(tr`Baú: ${item.name} — adicionado ao inventário.`);
         }
         this.scene.scene.resume();
       },
@@ -502,7 +503,7 @@ export class ActionSystem {
       acquired: player.acquiredUpgrades,
       mode,
       floor: player.floor,
-      title: source === 'level' ? `RECOMPENSA POR NÍVEL — Nv ${player.level}` : undefined,
+      title: source === 'level' ? tr`RECOMPENSA POR NÍVEL — Nv ${player.level}` : undefined,
       onSelect: (kind: 'upgrade' | 'item', id: string) => {
         if (kind === 'upgrade') {
           player.applyUpgrade(id);
@@ -513,7 +514,7 @@ export class ActionSystem {
         } else {
           player.addItem(id);
           const item = ALL_ITEMS.find(i => i.id === id);
-          if (item) messageLog.add(`${item.name} — adicionado ao inventário.`);
+          if (item) messageLog.add(tr`${item.name} — adicionado ao inventário.`);
         }
         this.scene.scene.resume();
       },
@@ -531,15 +532,15 @@ export class ActionSystem {
       this.scene.scene.launch('Upgrade', {
         upgrades: [],
         items: [],
-        heals: [{ id: 'heal_boss', name: 'Recuperação', description: `Recupera ${healAmount} HP`, amount: healAmount }],
+        heals: [{ id: 'heal_boss', name: tr`Recuperação`, description: tr`Recupera ${healAmount} HP`, amount: healAmount }],
         acquired: player.acquiredUpgrades,
         mode: 'reveal',
         pickCount: 1,
         floor: player.floor,
-        title: `RECOMPENSA DO BOSS${pickLabel}`,
+        title: tr`RECOMPENSA DO BOSS${pickLabel}`,
         onSelect: (_kind: 'upgrade' | 'item' | 'heal', _id: string) => {
           const healed = player.heal(healAmount);
-          messageLog.add(`Recuperação: +${healed} HP.`);
+          messageLog.add(tr`Recuperação: +${healed} HP.`);
           this.state.fov.setRadius(player.effectiveFov);
           this.state.fov.compute(this.state.map, player.x, player.y);
           this.scene.scene.resume();
@@ -559,7 +560,7 @@ export class ActionSystem {
     const showPick = () => {
       if (pickCount <= 0) return;
       if (remainingUpgs.length === 0) {
-        showHealReward(` (mais ${pickCount})`);
+        showHealReward(tr` (mais ${pickCount})`);
         return;
       }
       this.scene.scene.pause();
@@ -570,12 +571,12 @@ export class ActionSystem {
         mode: 'choice',
         pickCount,
         floor: player.floor,
-        title: `RECOMPENSA DO BOSS (mais ${pickCount})`,
+        title: tr`RECOMPENSA DO BOSS (mais ${pickCount})`,
         onSelect: (kind: 'upgrade' | 'item' | 'heal', id: string) => {
           if (kind !== 'upgrade') return;
           player.applyUpgrade(id);
           const upg = ALL_UPGRADES.find(u => u.id === id);
-          if (upg) messageLog.add(`${upg.name} ativado.`);
+          if (upg) messageLog.add(tr`${upg.name} ativado.`);
           remainingUpgs = remainingUpgs.filter(u => u.id !== id);
           pickCount--;
           this.scene.scene.resume();

@@ -4,6 +4,8 @@ import { FONT, COLORS } from '../theme';
 import { loadMeta, saveMeta, calcBitsEarned } from '../utils/metaSave';
 import { deleteRunSave, deleteCheckpoint, restoreCheckpoint } from '../utils/runSave';
 import { bgm } from '../audio/BGMPlayer';
+import { bindHint, hint } from '../input/glyphs';
+import { tr } from '../i18n';
 
 const CLASS_NAMES: Record<string, string> = {};
 for (const c of CLASSES) {
@@ -52,7 +54,7 @@ export class GameOverScene extends Phaser.Scene {
     panel.lineStyle(2, 0xff4444);
     panel.strokeRoundedRect(262, 80, 500, 480, 6);
 
-    this.add.text(512, 120, 'SISTEMA FALHOU', {
+    this.add.text(512, 120, tr`SISTEMA FALHOU`, {
       fontFamily: FONT,
       fontSize: '42px',
       color: COLORS.error,
@@ -64,11 +66,11 @@ export class GameOverScene extends Phaser.Scene {
     div.lineBetween(320, 160, 704, 160);
 
     const statsLines = [
-      `Processo: ${this.playerName}`,
-      `Classe: ${this.className}`,
-      `Profundidade: /system/${this.stats.floor}`,
-      `Nível: ${this.stats.level}`,
-      `Abates: ${this.stats.kills}`,
+      tr`Processo: ${this.playerName}`,
+      tr`Classe: ${this.className}`,
+      tr`Profundidade: /system/${this.stats.floor}`,
+      tr`Nível: ${this.stats.level}`,
+      tr`Abates: ${this.stats.kills}`,
     ];
     statsLines.forEach((line, i) => {
       this.add.text(512, 195 + i * 26, line, {
@@ -83,14 +85,14 @@ export class GameOverScene extends Phaser.Scene {
     div2.lineStyle(1, 0x2a4a3a);
     div2.lineBetween(320, bitsY - 10, 704, bitsY - 10);
 
-    this.add.text(512, bitsY + 6, `Bits ganhos: +${this.bitsEarned}`, {
+    this.add.text(512, bitsY + 6, tr`Bits ganhos: +${this.bitsEarned}`, {
       fontFamily: FONT,
       fontSize: '18px',
       color: COLORS.gold,
       fontStyle: 'bold',
     }).setOrigin(0.5);
 
-    this.add.text(512, bitsY + 30, `Total: ${meta.bits} Bits`, {
+    this.add.text(512, bitsY + 30, tr`Total: ${meta.bits} Bits`, {
       fontFamily: FONT,
       fontSize: '14px',
       color: COLORS.accent,
@@ -103,18 +105,18 @@ export class GameOverScene extends Phaser.Scene {
 
     let buttonOffset = 10;
     if (this.checkpointFloor > 0) {
-      this.addButton(512, btnY + buttonOffset, `[ Voltar ao Checkpoint ${this.checkpointFloor} ]`, COLORS.subtitle, () => this.retryCheckpoint());
+      this.addButton(512, btnY + buttonOffset, tr`[ Voltar ao Checkpoint ${this.checkpointFloor} ]`, COLORS.subtitle, () => this.retryCheckpoint());
       buttonOffset += 55;
     }
-    this.addButton(512, btnY + buttonOffset, '[ Reiniciar ]', COLORS.accent, () => this.restartGame());
+    this.addButton(512, btnY + buttonOffset, tr`[ Reiniciar ]`, COLORS.accent, () => this.restartGame());
     buttonOffset += 55;
-    this.addButton(512, btnY + buttonOffset, '[ Menu Inicial ]', COLORS.gold, () => this.goToMainMenu());
+    this.addButton(512, btnY + buttonOffset, tr`[ Menu Inicial ]`, COLORS.gold, () => this.goToMainMenu());
 
-    this.add.text(512, btnY + buttonOffset + 50, 'Setas para navegar | ENTER para selecionar', {
+    bindHint(this, this.add.text(512, btnY + buttonOffset + 50, '', {
       fontFamily: FONT,
       fontSize: '11px',
       color: COLORS.dimText,
-    }).setOrigin(0.5);
+    }).setOrigin(0.5), () => hint([['nav', tr`para navegar`], ['confirm', tr`para selecionar`]]));
 
     this.highlight(0);
 

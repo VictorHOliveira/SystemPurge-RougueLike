@@ -1,0 +1,240 @@
+[
+  {
+    "id": "ACH_FIRST_KILL",
+    "name": {
+      "english": "First Sweep",
+      "brazilian": "Primeira Varredura"
+    },
+    "description": {
+      "english": "Neutralize your first malicious process.",
+      "brazilian": "Neutralize seu primeiro processo malicioso."
+    },
+    "hidden": false,
+    "sprite": "enemy_malware",
+    "badge": null
+  },
+  {
+    "id": "ACH_MINIBOSS",
+    "name": {
+      "english": "Privileges Revoked",
+      "brazilian": "Sem Privilégios"
+    },
+    "description": {
+      "english": "Defeat an admin.exe.",
+      "brazilian": "Derrote um admin.exe."
+    },
+    "hidden": false,
+    "sprite": "enemy_miniboss",
+    "badge": null
+  },
+  {
+    "id": "ACH_FIRST_BOSS",
+    "name": {
+      "english": "Rootkit Removed",
+      "brazilian": "Rootkit Removido"
+    },
+    "description": {
+      "english": "Defeat rootkit.exe for the first time.",
+      "brazilian": "Derrote o rootkit.exe pela primeira vez."
+    },
+    "hidden": false,
+    "sprite": "enemy_boss",
+    "badge": null
+  },
+  {
+    "id": "ACH_FLOOR_10",
+    "name": {
+      "english": "Directory 10",
+      "brazilian": "Diretório 10"
+    },
+    "description": {
+      "english": "Reach floor 10.",
+      "brazilian": "Chegue ao andar 10."
+    },
+    "hidden": false,
+    "sprite": "tile_stairs",
+    "badge": "10"
+  },
+  {
+    "id": "ACH_FLOOR_20",
+    "name": {
+      "english": "Directory 20",
+      "brazilian": "Diretório 20"
+    },
+    "description": {
+      "english": "Reach floor 20.",
+      "brazilian": "Chegue ao andar 20."
+    },
+    "hidden": false,
+    "sprite": "tile_stairs",
+    "badge": "20"
+  },
+  {
+    "id": "ACH_FLOOR_30",
+    "name": {
+      "english": "Directory 30",
+      "brazilian": "Diretório 30"
+    },
+    "description": {
+      "english": "Reach floor 30.",
+      "brazilian": "Chegue ao andar 30."
+    },
+    "hidden": false,
+    "sprite": "tile_stairs",
+    "badge": "30"
+  },
+  {
+    "id": "ACH_FLOOR_50",
+    "name": {
+      "english": "Deep Kernel",
+      "brazilian": "Kernel Profundo"
+    },
+    "description": {
+      "english": "Reach floor 50.",
+      "brazilian": "Chegue ao andar 50."
+    },
+    "hidden": false,
+    "sprite": "tile_stairs_up",
+    "badge": "50"
+  },
+  {
+    "id": "ACH_UNLOCK_PING",
+    "name": {
+      "english": "Ping Sniper Online",
+      "brazilian": "Ping Sniper Online"
+    },
+    "description": {
+      "english": "Unlock the Ping Sniper class.",
+      "brazilian": "Desbloqueie a classe Ping Sniper."
+    },
+    "hidden": false,
+    "sprite": "class_ping_hd",
+    "badge": null
+  },
+  {
+    "id": "ACH_UNLOCK_MURALHA",
+    "name": {
+      "english": "Wall Raised",
+      "brazilian": "Muralha Erguida"
+    },
+    "description": {
+      "english": "Unlock the Data Wall class.",
+      "brazilian": "Desbloqueie a classe Muralha de Dados."
+    },
+    "hidden": false,
+    "sprite": "class_muralha_hd",
+    "badge": null
+  },
+  {
+    "id": "ACH_UNLOCK_DAEMON",
+    "name": {
+      "english": "Daemon Summoned",
+      "brazilian": "Daemon Invocado"
+    },
+    "description": {
+      "english": "Unlock the Daemon class.",
+      "brazilian": "Desbloqueie a classe Daemon."
+    },
+    "hidden": false,
+    "sprite": "class_daemon_hd",
+    "badge": null
+  },
+  {
+    "id": "ACH_LEVEL_15",
+    "name": {
+      "english": "System Updated",
+      "brazilian": "Sistema Atualizado"
+    },
+    "description": {
+      "english": "Reach level 15 in a single run.",
+      "brazilian": "Chegue ao nível 15 em uma partida."
+    },
+    "hidden": false,
+    "sprite": "fx_levelup",
+    "badge": "15"
+  },
+  {
+    "id": "ACH_ELITES_10",
+    "name": {
+      "english": "Elite Hunter",
+      "brazilian": "Caçador de Elites"
+    },
+    "description": {
+      "english": "Defeat 10 elite enemies.",
+      "brazilian": "Abata 10 inimigos elite."
+    },
+    "hidden": false,
+    "sprite": "enemy_trojan",
+    "badge": "10"
+  },
+  {
+    "id": "ACH_KILLS_500",
+    "name": {
+      "english": "Relentless Antivirus",
+      "brazilian": "Antivírus Implacável"
+    },
+    "description": {
+      "english": "Neutralize 500 malicious processes.",
+      "brazilian": "Neutralize 500 processos maliciosos."
+    },
+    "hidden": false,
+    "sprite": "ability_varredura",
+    "badge": "500"
+  },
+  {
+    "id": "ACH_DEFUSE",
+    "name": {
+      "english": "Ransom Denied",
+      "brazilian": "Resgate Negado"
+    },
+    "description": {
+      "english": "Destroy an armed ransomware.exe before it explodes.",
+      "brazilian": "Destrua um ransomware.exe armado antes que ele exploda."
+    },
+    "hidden": false,
+    "sprite": "enemy_ransomware",
+    "badge": null
+  },
+  {
+    "id": "ACH_OVERCLOCK",
+    "name": {
+      "english": "Max Overclock",
+      "brazilian": "Overclock Máximo"
+    },
+    "description": {
+      "english": "Reach 1.6× speed in a single run.",
+      "brazilian": "Chegue a 1,6× de velocidade em uma partida."
+    },
+    "hidden": false,
+    "sprite": "status_overclock",
+    "badge": "1.6x"
+  },
+  {
+    "id": "ACH_ALL_ABILITIES",
+    "name": {
+      "english": "Full Arsenal",
+      "brazilian": "Arsenal Completo"
+    },
+    "description": {
+      "english": "Buy every universal ability.",
+      "brazilian": "Compre todas as habilidades universais."
+    },
+    "hidden": false,
+    "sprite": "ability_sobrecarga_kernel",
+    "badge": null
+  },
+  {
+    "id": "ACH_MAX_META",
+    "name": {
+      "english": "Maxed-Out Hardware",
+      "brazilian": "Hardware no Limite"
+    },
+    "description": {
+      "english": "Max out every permanent upgrade.",
+      "brazilian": "Leve todas as melhorias permanentes ao nível máximo."
+    },
+    "hidden": false,
+    "sprite": "ui_upgrade_passive",
+    "badge": "MAX"
+  }
+]

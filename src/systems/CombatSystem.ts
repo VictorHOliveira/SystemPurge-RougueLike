@@ -7,6 +7,7 @@ import { FONT } from '../theme';
 import { sound } from '../audio/SoundManager';
 import { Player } from '../entities/Player';
 import { MessageLog } from '../ui/MessageLog';
+import { tr } from '../i18n';
 
 const BLEED_BITS = ['0', '1'];
 
@@ -71,7 +72,7 @@ export class CombatSystem {
 
   private absorbHit(player: Player, source: string): boolean {
     if (!player.consumeShield()) return false;
-    this.state.messageLog.add(`${source}: ataque absorvido (${player.shieldCharges} restante(s)).`);
+    this.state.messageLog.add(tr`${source}: ataque absorvido (${player.shieldCharges} restante(s)).`);
     this.callbacks.spawnParticles(player.x, player.y, 0x44ddff, 6);
     this.callbacks.spawnFx?.(player.x, player.y, 'fx_shield', TILE, 400);
     return true;
@@ -80,16 +81,16 @@ export class CombatSystem {
   applyTrapDamage(amount: number, x: number, y: number): number {
     const { player, messageLog } = this.state;
     if (!player.isAlive || player.fatalGuardTriggered) return 0;
-    if (this.absorbHit(player, 'Barreira de Protocolo')) return 0;
+    if (this.absorbHit(player, tr`Barreira de Protocolo`)) return 0;
 
     const reduced = Math.max(1, Math.floor(amount * (1 - player.trapResistance)));
     const dealt = Math.min(reduced, player.trapDamageCap);
     player.takeDamage(dealt);
-    messageLog.add(`Armadilha de dados! -${dealt} HP`);
+    messageLog.add(tr`Armadilha de dados! -${dealt} HP`);
     this.callbacks.spawnParticles(x, y, 0xff4444, 6);
     this.notifyPlayerDamage(dealt, player);
     this.checkFatalGuard(player, dealt);
-    if (!player.isAlive) messageLog.add(`${player.classDef.name} foi derrubado.`);
+    if (!player.isAlive) messageLog.add(tr`${player.classDef.name} foi derrubado.`);
     return dealt;
   }
 
@@ -102,11 +103,11 @@ export class CombatSystem {
     if (isPlayerDef) sound.play('player_hit');
 
     if (isPlayerDef && player.hasDodge && Math.random() < 0.15) {
-      messageLog.add(`${player.classDef.name} desviou de ${attacker.name}.`);
+      messageLog.add(tr`${player.classDef.name} desviou de ${attacker.name}.`);
       return;
     }
 
-    if (isPlayerDef && this.absorbHit(player, 'Barreira de Protocolo')) return;
+    if (isPlayerDef && this.absorbHit(player, tr`Barreira de Protocolo`)) return;
 
     const dmg = this.calcDamage(attacker, defender, isPlayerAtk, isPlayerDef, isProjectile, damageMultiplier);
     if (dmg <= 0) return;
@@ -114,7 +115,7 @@ export class CombatSystem {
     const dealt = defender.takeDamage(dmg);
     const isEnemyDef = !isPlayerDef;
     if (isEnemyDef && dealt > 0) sound.play('enemy_hit');
-    messageLog.add(`${attacker.name} acerta ${defender.name} com ${dealt} de dano.`);
+    messageLog.add(tr`${attacker.name} acerta ${defender.name} com ${dealt} de dano.`);
 
     if (isPlayerAtk && dealt > 0 && isEnemyDef) {
       this.callbacks.spawnParticles(defender.x, defender.y, 0x00ff88, 4);
@@ -181,7 +182,7 @@ export class CombatSystem {
     if (isPlayerDef && player.hasEncryption) {
       dmg = Math.max(0, dmg - ENCRYPTION_REDUCTION);
       player.encryptionLayerUsed = true;
-      this.state.messageLog.add('Camada de Criptografia reduziu dano em 3.');
+      this.state.messageLog.add(tr`Camada de Criptografia reduziu dano em 3.`);
     }
 
     return dmg;
@@ -191,14 +192,14 @@ export class CombatSystem {
     const ls = player.lifeStealAmount;
     if (ls > 0 && Math.random() < 0.5) {
       player.heal(ls);
-      messageLog.add(`Dreno de Vida restaurou ${ls} HP.`);
+      messageLog.add(tr`Dreno de Vida restaurou ${ls} HP.`);
     }
   }
 
   private applyBleed(player: Player, defender: Enemy, enemyBleeds: Map<string, { ticks: number; damage: number }>, messageLog: MessageLog) {
     if (player.acquiredUpgrades.has('lamina_energizada')) {
       enemyBleeds.set(defender.id, { ticks: LAMINA_BLEED_TICKS, damage: LAMINA_BLEED_DMG });
-      messageLog.add(`${defender.name} sangrando (1 por 3 turnos).`);
+      messageLog.add(tr`${defender.name} sangrando (1 por 3 turnos).`);
     }
   }
 
@@ -206,7 +207,7 @@ export class CombatSystem {
     const isEnemyAtk = !(attacker === player);
     if (player.reflectBuffCharges > 0 && dealt > 0) {
       const rdmg = attacker.takeDamage(dealt);
-      if (rdmg > 0) messageLog.add(`Espelhamento refletiu ${rdmg} de dano!`);
+      if (rdmg > 0) messageLog.add(tr`Espelhamento refletiu ${rdmg} de dano!`);
       if (!attacker.isAlive && isEnemyAtk) {
         this.callbacks.onEnemyDeath(attacker as Enemy);
       }
@@ -219,7 +220,7 @@ export class CombatSystem {
     const totalRc = Math.max(upgradeRc, classRc, shieldRc);
     if (totalRc > 0 && dealt > 0 && Math.random() < totalRc) {
       const rdmg = attacker.takeDamage(REFLECT_DAMAGE);
-      if (rdmg > 0) messageLog.add(`Dano refletido: ${rdmg} (${Math.round(totalRc * 100)}%).`);
+      if (rdmg > 0) messageLog.add(tr`Dano refletido: ${rdmg} (${Math.round(totalRc * 100)}%).`);
       if (!attacker.isAlive && isEnemyAtk) {
         this.callbacks.onEnemyDeath(attacker as Enemy);
       }
@@ -231,7 +232,7 @@ export class CombatSystem {
       const dmg2 = this.calcDamage(attacker, defender, true, false, false);
       if (dmg2 <= 0) return;
       const dealt2 = defender.takeDamage(dmg2);
-      messageLog.add(`Golpe Duplo! +${dealt2} de dano.`);
+      messageLog.add(tr`Golpe Duplo! +${dealt2} de dano.`);
       sound.play('enemy_hit');
       this.callbacks.spawnFx?.(defender.x, defender.y, 'fx_slash', TILE, 250);
       if (!defender.isAlive) this.callbacks.onEnemyDeath(defender);
@@ -243,7 +244,7 @@ export class CombatSystem {
       player.hp = Math.ceil(player.maxHp * 0.25);
       player.fatalGuardUsed = true;
       player.fatalGuardTriggered = true;
-      this.state.messageLog.add('Proteção do Setor de Boot! Recuperou 25% da vida.');
+      this.state.messageLog.add(tr`Proteção do Setor de Boot! Recuperou 25% da vida.`);
     }
   }
 
@@ -253,28 +254,28 @@ export class CombatSystem {
     this.callbacks.spawnParticles(enemy.x, enemy.y, 0xff2200, 12);
     this.callbacks.spawnFx?.(enemy.x, enemy.y, 'fx_explosion', 48, 400);
     enemy.hp = 0;
-    if (this.absorbHit(player, 'Barreira de Protocolo')) return;
+    if (this.absorbHit(player, tr`Barreira de Protocolo`)) return;
 
     const dmg = Math.max(3, enemy.attack * 2);
     const dealt = player.takeDamage(dmg);
-    this.state.messageLog.add(`${enemy.name} EXPLODE causando ${dealt} de dano!`);
+    this.state.messageLog.add(tr`${enemy.name} EXPLODE causando ${dealt} de dano!`);
     this.notifyPlayerDamage(dealt, player);
     if (player.tempDefCharges > 0) {
       player.tempDefCharges--;
       if (player.tempDefCharges === 0) player.tempDefBonus = 0;
     }
     this.checkFatalGuard(player, dealt);
-    if (!player.isAlive) this.state.messageLog.add(`${player.classDef.name} foi derrubado.`);
+    if (!player.isAlive) this.state.messageLog.add(tr`${player.classDef.name} foi derrubado.`);
   }
 
   rangedAttack(enemy: Enemy, player: Player) {
     if (player.fatalGuardTriggered) return;
     this.callbacks.spawnEnemyProjectile?.(enemy.x, enemy.y, player.x, player.y);
-    if (this.absorbHit(player, 'Barreira de Protocolo')) return;
+    if (this.absorbHit(player, tr`Barreira de Protocolo`)) return;
 
     const dmg = Math.max(1, enemy.attack - player.effectiveDef);
     const dealt = player.takeDamage(dmg);
-    this.state.messageLog.add(`${enemy.name} acerta ${player.classDef.name} com ${dealt} de dano.`);
+    this.state.messageLog.add(tr`${enemy.name} acerta ${player.classDef.name} com ${dealt} de dano.`);
     sound.play('player_hit');
     this.callbacks.spawnParticles(player.x, player.y, 0xff8800, 5);
     this.callbacks.spawnFx?.(player.x, player.y, 'fx_impact', TILE, 250);
@@ -284,7 +285,7 @@ export class CombatSystem {
       if (player.tempDefCharges === 0) player.tempDefBonus = 0;
     }
     this.checkFatalGuard(player, dealt);
-    if (!player.isAlive) this.state.messageLog.add(`${player.classDef.name} foi derrubado.`);
+    if (!player.isAlive) this.state.messageLog.add(tr`${player.classDef.name} foi derrubado.`);
   }
 
   processClassPressure() {
@@ -299,7 +300,7 @@ export class CombatSystem {
       const e = this.getEnemyAt(px + dx, py + dy);
       if (e?.isAlive) {
         e.takeDamage(pd);
-        messageLog.add(`Pressão de Pacotes: ${e.name} tomou ${pd} de dano.`);
+        messageLog.add(tr`Pressão de Pacotes: ${e.name} tomou ${pd} de dano.`);
         if (!e.isAlive) this.callbacks.onEnemyDeath(e);
       }
     }
@@ -315,7 +316,7 @@ export class CombatSystem {
         continue;
       }
       enemy.takeDamage(bleed.damage);
-      messageLog.add(`${enemy.name} sangra: ${bleed.damage} de dano.`);
+      messageLog.add(tr`${enemy.name} sangra: ${bleed.damage} de dano.`);
       this.callbacks.spawnFx?.(enemy.x, enemy.y, 'fx_bleed', TILE, 350);
 
       for (let i = 0; i < 3; i++) {
@@ -336,7 +337,7 @@ export class CombatSystem {
       bleed.ticks--;
       if (bleed.ticks <= 0) {
         enemyBleeds.delete(id);
-        messageLog.add(`${enemy.name} parou de sangrar.`);
+        messageLog.add(tr`${enemy.name} parou de sangrar.`);
       }
       if (!enemy.isAlive) this.callbacks.onEnemyDeath(enemy);
     }

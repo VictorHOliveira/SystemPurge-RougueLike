@@ -1,3 +1,5 @@
+import { storage } from '../platform/storage';
+
 const STORAGE_KEY = 'systempurge_meta';
 
 export const BITS_PER_FLOOR = 10;
@@ -20,7 +22,7 @@ export function defaultMeta(): MetaProgress {
 
 export function loadMeta(): MetaProgress {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = storage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
@@ -39,7 +41,7 @@ export function loadMeta(): MetaProgress {
 }
 
 export function saveMeta(meta: MetaProgress): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(meta));
+  storage.setItem(STORAGE_KEY, JSON.stringify(meta));
 }
 
 export function calcBitsEarned(floor: number, kills: number, bossKilled: boolean, eliteKills: number = 0): number {

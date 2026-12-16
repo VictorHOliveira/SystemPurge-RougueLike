@@ -1,6 +1,7 @@
 import { Entity } from './Entity';
 import { EnemyTemplate, type EnemyBehavior } from '../data/enemies';
 import { ENEMY_ALERT_MEMORY } from '../constants';
+import { tr } from '../i18n';
 
 let nextId = 1;
 
@@ -215,7 +216,7 @@ export class Enemy extends Entity {
 /** Promove um inimigo comum a elite: mais forte, destacado na tela e com XP em dobro. */
 export function makeElite(e: Enemy): void {
   e.isElite = true;
-  e.name = `${e.name} [ELITE]`;
+  e.name = tr`${e.name} [ELITE]`;
   e.maxHp = Math.ceil(e.maxHp * 1.5);
   e.hp = e.maxHp;
   e.attack = Math.ceil(e.attack * 1.3);

@@ -1,4 +1,6 @@
-# System Purge — Conhecimento do Projeto
+# System Knights: The Dungeon Protocol — Conhecimento do Projeto
+
+> Nome anterior: System Purge. Nomes internos (pasta `SystemPurge-Desktop`, chaves `systempurge_*`, `window.systemPurgeDesktop`, repositório `SystemPurge-RougueLike`) foram mantidos de propósito para não quebrar saves e URLs.
 
 ## Visão Geral
 Roguelike turn-based com tema de computador/vírus em web (Phaser 3 + TypeScript + rot.js). O jogador é `process.exe` e limpa diretórios (andares) infestados de malware.
@@ -259,7 +261,7 @@ Escalabilidade: floorMult = 1 + (floor-1) * 0.075. Inimigos comuns ganham HP/ATQ
 - 384px (640–1024), fundo `#0a0a18`, divisor vertical `x=640`.
 - 5 sub-painéis com bordas arredondadas `#0a1a18`.
 - Log: 8 linhas, cores por tipo, fade alpha.
-- Footer: `System Purge v{version} [Q/E/R] Hab [1-6] Usar`
+- Footer: `System Knights v{version} [Q/E/R] Hab [1-6] Usar`
 
 ## Controles
 | Tecla (padrão) | Ação |
@@ -271,10 +273,12 @@ Escalabilidade: floorMult = 1 + (floor-1) * 0.075. Inimigos comuns ganham HP/ATQ
 | Espaço | Aguardar turno |
 | ESC | Pausar |
 
-Todas as teclas são rebindáveis via KeyBindScene (localStorage).
+Todas as teclas são rebindáveis via KeyBindScene.
+
+Controle: `src/input/GamepadBridge.ts` lê `navigator.getGamepads()` e despacha KeyboardEvents sintéticos (gameplay e menus usam o mesmo código de teclado). `src/input/inputMode.ts` sabe se o último input foi teclado ou controle; `src/input/glyphs.ts` (`inputLabel`, `hint`, `bindHint`) monta os textos de ajuda com o glifo certo e os atualiza ao trocar de modo. Layout do controle: `PAD_LAYOUT` / PadLayoutScene.
 
 ## Sistema de Bits (meta save)
-- localStorage: `systempurge_meta`.
+- Chave `systempurge_meta` via `src/platform/storage.ts` (arquivo JSON no desktop, localStorage no navegador). Nunca use `localStorage` direto: use `storage` e registre a chave em `STORAGE_KEYS`.
 - Bits: 10/andar + 2/abate + 50/boss.
 - Gasto em melhorias permanentes e habilidades universais.
 - `calcBitsEarned(floor, kills, bossKilled)` calcula ganho ao morrer.
@@ -284,12 +288,13 @@ Todas as teclas são rebindáveis via KeyBindScene (localStorage).
 - `RegistryKeys` centraliza todas as chaves.
 - `hudVersion` incrementa a cada sync para evitar redraws desnecessários.
 
-## Testes (195 testes, Vitest)
+## Testes (Vitest — `npx vitest run`)
 - Cobertura: Player, Enemy, Entity, upgrades (rollUpgrades/rollRewards), classes, enemies, keybindings, tiles, TurnSystem, MessageLog, metaSave, metaUpgrades, constants.
 - Testes de shuffle usam Fisher-Yates (não sort-based).
 
 ## Convenções
-- **PT-BR**: Todo texto jogável em português. Identificadores internos em inglês.
+- **Idiomas**: todo texto visível vai em ``tr`...` `` (texto-fonte em PT-BR); a tradução fica em `src/i18n/en.ts` com a mesma chave (`{}` no lugar de cada `${}`). `i18n.test.ts` falha se faltar tradução.
+- **Fontes**: mínimo 9px (legibilidade no Steam Deck) — `fontSizes.test.ts`.
 - **Nomenclatura**: Arquivos PascalCase para classes, camelCase para funções/variáveis.
 - **Sem comentários**: Código sem comentários explicativos.
 - **Sprites**: atlas único gerado por `npm run atlas` a partir de `assets/sprites/` + `assets/atlas-manifest.json`.
@@ -314,3 +319,11 @@ Todas as teclas são rebindáveis via KeyBindScene (localStorage).
 - Inimigos: tween de `ENEMY_SLIDE_MS` quando estavam visíveis antes e depois; barras de vida (desenhadas em coordenadas locais), auras e rótulos seguem o sprite via `followAttachments()` a cada frame.
 - Configuração em `utils/motionSave.ts` (`systempurge_motion`) e `scenes/MotionScene.ts` (Configurações → Movimento).
 
+## Desktop / Steam
+- `SystemPurge-Desktop/` (Electron): `main.cjs` (janela, `app://`, IPC de saves/Steam), `preload.cjs` (`window.systemPurgeDesktop`), `steam.cjs` (steamworks.js).
+- `src/desktop.ts`: tipos e `getDesktop()` / `isDesktop()`.
+- Conquistas: `src/systems/Achievements.ts` (`ACHIEVEMENTS`, `unlockAchievement`, `addStat`). Os API names devem bater com o Steamworks (`SystemPurge-Desktop/steam/achievements/`).
+- Rich Presence: `setPresence(texto, '#InMenu' | '#InRun', params)`.
+- Demo: `src/edition.ts` (`IS_DEMO`, `DEMO_LAST_FLOOR`, `DEMO_CLASS`), `DemoEndScene`; build com `npm run build:demo`.
+- Pausa automática no `blur` da janela (`main.ts` → `GameScene.openPauseMenu`).
+- Guia de publicação: `SystemPurge-Desktop/steam/STEAM.md`.

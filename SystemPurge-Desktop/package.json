@@ -1,0 +1,28 @@
+{
+  "name": "system-knights-desktop",
+  "productName": "System Knights",
+  "version": "0.5.0",
+  "description": "System Knights: The Dungeon Protocol — versão de desktop (Electron) para Steam e outras lojas",
+  "author": "Victor Oliveira",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "build:game": "npm --prefix .. run build:desktop",
+    "build:game:demo": "npm --prefix .. run build:demo",
+    "start": "npm run build:game && electron .",
+    "start:demo": "npm run build:game:demo && electron .",
+    "dev": "electron .",
+    "dist:win": "npm run build:game && electron-builder --win --config electron-builder.config.cjs",
+    "dist:linux": "npm run build:game && electron-builder --linux --config electron-builder.config.cjs",
+    "dist": "npm run build:game && electron-builder --win --linux --config electron-builder.config.cjs",
+    "dist:demo:win": "npm run build:game:demo && electron-builder --win --config electron-builder.demo.config.cjs",
+    "dist:demo:linux": "npm run build:game:demo && electron-builder --linux --config electron-builder.demo.config.cjs"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "steamworks.js": "^0.4.0"
+  }
+}

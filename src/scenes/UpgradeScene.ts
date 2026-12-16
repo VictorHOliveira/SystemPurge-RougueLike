@@ -5,6 +5,8 @@ import { ItemDef } from '../data/items';
 import { trackEvent } from '../analytics';
 import { FONT, COLORS, FONT_SIZES } from '../theme';
 import { showToast } from '../ui/Toast';
+import { bindHint, hint } from '../input/glyphs';
+import { tr } from '../i18n';
 
 interface CardOption {
   kind: 'upgrade' | 'item' | 'heal';
@@ -45,7 +47,7 @@ export class UpgradeScene extends Phaser.Scene {
     this.options = [];
     for (const u of data.upgrades) {
       const curLevel = data.acquired.get(u.id) ?? 0;
-      const lvlTag = curLevel > 0 ? `  nv${curLevel} \u2192 nv${curLevel + 1}` : '';
+      const lvlTag = curLevel > 0 ? tr`  nv${curLevel} \u2192 nv${curLevel + 1}` : '';
       this.options.push({
         kind: 'upgrade',
         id: u.id,
@@ -95,7 +97,7 @@ export class UpgradeScene extends Phaser.Scene {
     overlay.fillRect(0, 0, 1024, 640);
 
     const titleText = (this.scene.settings.data as Record<string, unknown>)?.title as string | undefined;
-    const title = titleText ?? (this.mode === 'reveal' ? 'BAÚ DE RECOMPENSA' : 'RECOMPENSA DO SISTEMA');
+    const title = titleText ?? (this.mode === 'reveal' ? tr`BAÚ DE RECOMPENSA` : tr`RECOMPENSA DO SISTEMA`);
     const titleColor = this.mode === 'reveal' ? COLORS.gold : COLORS.accent;
     this.add.text(480, 100, title, {
       fontFamily: FONT,
@@ -114,12 +116,14 @@ export class UpgradeScene extends Phaser.Scene {
     const startY = Math.max(150, Math.floor((560 - totalH) / 2));
     this.options.forEach((opt, i) => this.drawCard(opt, i, startY + i * (cardH + cardGap)));
 
-    const footerText = this.mode === 'reveal' ? 'ENTER para continuar' : `Setas para navegar | ENTER para escolher (${this.pickCount} restante(s))`;
-    this.add.text(480, 580, footerText, {
+    const pickCount = this.pickCount;
+    bindHint(this, this.add.text(480, 580, '', {
       fontFamily: FONT,
       fontSize: '14px',
       color: COLORS.dimText,
-    }).setOrigin(0.5);
+    }).setOrigin(0.5), () => this.mode === 'reveal'
+      ? hint([['confirm', tr`para continuar`]])
+      : tr`${hint([['nav', tr`para navegar`], ['confirm', tr`para escolher`]])} (${pickCount} restante(s))`);
 
     this.highlight(0);
     this.input.keyboard?.on('keydown', this.handleKey, this);
@@ -153,7 +157,7 @@ export class UpgradeScene extends Phaser.Scene {
     const opt = this.options[this.selectedIndex];
     trackEvent('upgrade_select', { upgrade_id: opt.id, upgrade_name: opt.name, floor: this.floor });
     this.onSelect(opt.kind, opt.id);
-    const prefix = opt.kind === 'upgrade' ? 'MELHORIA' : opt.kind === 'item' ? 'ITEM' : 'RECUPERAÇÃO';
+    const prefix = opt.kind === 'upgrade' ? tr`MELHORIA` : opt.kind === 'item' ? tr`ITEM` : tr`RECUPERAÇÃO`;
     showToast(this.scene.get('Game'), {
       title: `${prefix}: ${opt.name}`,
       detail: opt.description,
@@ -193,12 +197,12 @@ export class UpgradeScene extends Phaser.Scene {
     });
 
     if (opt.icon) {
-      addImage(this, cx - w / 2 + 54, y + 37, opt.icon).setDisplaySize(22, 22);
+      addImage(this, cx - w / 2 + 63, y + 37, opt.icon).setDisplaySize(20, 20);
     }
 
     this.add.text(cx - w / 2 + 78, y + 10, opt.tag, {
       fontFamily: FONT,
-      fontSize: '9px',
+      fontSize: '10px',
       color: opt.tagColor,
     });
 

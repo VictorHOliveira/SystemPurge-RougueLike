@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
 import { TILE, MOVE_COOLDOWN_BASE, SHOOT_COOLDOWN_BASE, TRAP_DMG_MIN, TRAP_DMG_MAX, facingFromDelta } from '../constants';
 import { loadMotionSettings } from '../utils/motionSave';
+import { IS_DEMO, DEMO_LAST_FLOOR } from '../edition';
 import { TileType, isArmedTrap } from '../data/tiles';
 import { rollUpgrades } from '../data/upgrades';
 import { sound } from '../audio/SoundManager';
 import { GameAction, MOVEMENT_ACTIONS, GAME_ACTIONS, loadBindings, keyNameFromEvent } from '../data/keybindings';
 import { GameScene } from './GameScene';
+import { tr } from '../i18n';
 
 const MOVE_DIRS: Partial<Record<GameAction, [number, number]>> = {
   move_up: [0, -1],
@@ -153,7 +155,7 @@ export class InputHandler {
     const s = this.game.state;
     if (s.map.tiles[ny][nx] !== TileType.STAIRS_DOWN) return false;
     if (s.enemies.some(e => e.isAlive && e.textureKey === 'enemy_boss')) {
-      s.messageLog.add('*** ROOTKIT ativo — elimine-o primeiro ***');
+      s.messageLog.add(tr`*** ROOTKIT ativo — elimine-o primeiro ***`);
       s.player.x = nx - dx;
       s.player.y = ny - dy;
       this.game.endTurn();
@@ -161,7 +163,11 @@ export class InputHandler {
     }
     s.player.x = nx;
     s.player.y = ny;
-    s.messageLog.add('Acessando próximo diretório...');
+    if (IS_DEMO && s.player.floor >= DEMO_LAST_FLOOR) {
+      this.game.showDemoEnd();
+      return true;
+    }
+    s.messageLog.add(tr`Acessando próximo diretório...`);
     this.game.generateFloor();
     return true;
   }
@@ -185,7 +191,7 @@ export class InputHandler {
     if (upgs.length > 0) {
       const upg = upgs[0];
       s.player.applyUpgrade(upg.id);
-      s.messageLog.add(`Altar do Sistema concedeu ${upg.name}!`);
+      s.messageLog.add(tr`Altar do Sistema concedeu ${upg.name}!`);
       s.fov.setRadius(s.player.effectiveFov);
       s.fov.compute(s.map, s.player.x, s.player.y);
     }
@@ -254,9 +260,7 @@ export class InputHandler {
 
     switch (action) {
       case 'pause':
-        this.game.scene.pause();
-        this.game.scene.pause('HUD');
-        this.game.scene.launch('Pause');
+        this.game.openPauseMenu();
         return;
       case 'wait':
         if (this.game.isAnimating) return;

@@ -1,0 +1,9 @@
+"lang"
+{
+	"Language"	"brazilian"
+	"Tokens"
+	{
+		"#InMenu"	"No menu principal"
+		"#InRun"	"Andar %floor% · %playerclass%"
+	}
+}

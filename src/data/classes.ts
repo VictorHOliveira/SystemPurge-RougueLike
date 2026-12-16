@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 export interface ClassAbility {
   id: string;
   icon: string;
@@ -35,8 +36,8 @@ export interface PlayerClass {
 export const CLASSES: PlayerClass[] = [
   {
     id: 'limpador',
-    name: 'Limpador de Registro',
-    description: 'Especialista em combate corpo a corpo. Varre o sistema com golpes diretos.',
+    name: tr`Limpador de Registro`,
+    description: tr`Especialista em combate corpo a corpo. Varre o sistema com golpes diretos.`,
     textureKey: 'class_limpador',
     hp: 30,
     attack: 5,
@@ -56,8 +57,8 @@ export const CLASSES: PlayerClass[] = [
       {
         id: 'varredura',
         icon: 'ability_varredura',
-        name: 'Varredura',
-        description: 'Ataca todos os inimigos adjacentes',
+        name: tr`Varredura`,
+        description: tr`Ataca todos os inimigos adjacentes`,
         cooldown: 5,
         type: 'melee_aoe',
         damage: 0, // usa ATQ do player
@@ -67,8 +68,8 @@ export const CLASSES: PlayerClass[] = [
   },
   {
     id: 'ping_sniper',
-    name: 'Ping Sniper',
-    description: 'Atirador de elite. Analisa o sistema de longe com projéteis precisos.',
+    name: tr`Ping Sniper`,
+    description: tr`Atirador de elite. Analisa o sistema de longe com projéteis precisos.`,
     textureKey: 'class_ping',
     hp: 22,
     attack: 7,
@@ -88,8 +89,8 @@ export const CLASSES: PlayerClass[] = [
       {
         id: 'rajada',
         icon: 'ability_rajada',
-        name: 'Rajada de Pacotes',
-        description: '3 projéteis em leque com 1,5× de dano',
+        name: tr`Rajada de Pacotes`,
+        description: tr`3 projéteis em leque com 1,5× de dano`,
         cooldown: 6,
         type: 'projectile_barrage',
         damage: 0, // usa ATQ do player
@@ -99,8 +100,8 @@ export const CLASSES: PlayerClass[] = [
   },
   {
     id: 'muralha',
-    name: 'Muralha de Dados',
-    description: 'Firewall ambulante. Absorve dano, reflete ataques e combate corpo a corpo.',
+    name: tr`Muralha de Dados`,
+    description: tr`Firewall ambulante. Absorve dano, reflete ataques e combate corpo a corpo.`,
     textureKey: 'class_muralha',
     hp: 45,
     attack: 3,
@@ -120,8 +121,8 @@ export const CLASSES: PlayerClass[] = [
       {
         id: 'criptografia',
         icon: 'ability_criptografia',
-        name: 'Criptografia Total',
-        description: 'Reduz dano recebido em 50% por 3 ataques',
+        name: tr`Criptografia Total`,
+        description: tr`Reduz dano recebido em 50% por 3 ataques`,
         cooldown: 8,
         type: 'defense_buff',
         damage: 0,
@@ -132,8 +133,8 @@ export const CLASSES: PlayerClass[] = [
   },
   {
     id: 'daemon',
-    name: 'Daemon',
-    description: 'Processo oculto que corrompe o sistema com scripts maliciosos.',
+    name: tr`Daemon`,
+    description: tr`Processo oculto que corrompe o sistema com scripts maliciosos.`,
     textureKey: 'class_daemon',
     hp: 25,
     attack: 3,
@@ -153,8 +154,8 @@ export const CLASSES: PlayerClass[] = [
       {
         id: 'overflow',
         icon: 'ability_overflow',
-        name: 'Overflow de Pilha',
-        description: '8 de dano em área + sangra 2 por 6 turnos',
+        name: tr`Overflow de Pilha`,
+        description: tr`8 de dano em área + sangra 2 por 6 turnos`,
         cooldown: 5,
         type: 'aoe_damage',
         damage: 8,
@@ -163,8 +164,8 @@ export const CLASSES: PlayerClass[] = [
       {
         id: 'vazamento',
         icon: 'ability_vazamento',
-        name: 'Vazamento de Memória',
-        description: '10 de dano ao inimigo mais próximo',
+        name: tr`Vazamento de Memória`,
+        description: tr`10 de dano ao inimigo mais próximo`,
         cooldown: 4,
         type: 'dot',
         damage: 10,

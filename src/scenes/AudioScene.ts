@@ -3,6 +3,8 @@ import { FONT, COLORS } from '../theme';
 import { sound } from '../audio/SoundManager';
 import { bgm } from '../audio/BGMPlayer';
 import { loadAudioSettings, saveAudioSettings } from '../utils/audioSave';
+import { bindHint, hint } from '../input/glyphs';
+import { tr } from '../i18n';
 
 export class AudioScene extends Phaser.Scene {
   private selectedIndex = 0;
@@ -32,7 +34,7 @@ export class AudioScene extends Phaser.Scene {
     panel.lineStyle(2, 0x2a4a3a);
     panel.strokeRoundedRect(270, 130, 484, 300, 6);
 
-    this.add.text(512, 165, 'CONFIG ÁUDIO', {
+    this.add.text(512, 165, tr`CONFIG ÁUDIO`, {
       fontFamily: FONT,
       fontSize: '24px',
       color: '#44aaff',
@@ -43,7 +45,7 @@ export class AudioScene extends Phaser.Scene {
     div.lineStyle(1, 0x2a4a3a);
     div.lineBetween(310, 190, 714, 190);
 
-    this.musicLabel = this.add.text(320, 235, `Música   ${Math.round(this.settings.musicVolume * 100)}%`, {
+    this.musicLabel = this.add.text(320, 235, tr`Música   ${Math.round(this.settings.musicVolume * 100)}%`, {
       fontFamily: FONT,
       fontSize: '16px',
       color: COLORS.lightText,
@@ -51,7 +53,7 @@ export class AudioScene extends Phaser.Scene {
     this.musicBar = this.add.graphics();
     this.drawBar(this.musicBar, 320, 260, this.settings.musicVolume, 0x44aaff);
 
-    this.sfxLabel = this.add.text(320, 295, `Efeitos  ${Math.round(this.settings.sfxVolume * 100)}%`, {
+    this.sfxLabel = this.add.text(320, 295, tr`Efeitos  ${Math.round(this.settings.sfxVolume * 100)}%`, {
       fontFamily: FONT,
       fontSize: '16px',
       color: COLORS.lightText,
@@ -59,11 +61,11 @@ export class AudioScene extends Phaser.Scene {
     this.sfxBar = this.add.graphics();
     this.drawBar(this.sfxBar, 320, 320, this.settings.sfxVolume, 0x44ff88);
 
-    this.add.text(512, 375, '↑↓ selecionar  ← → ajustar  ESC voltar', {
+    bindHint(this, this.add.text(512, 375, '', {
       fontFamily: FONT,
       fontSize: '12px',
       color: COLORS.dimText,
-    }).setOrigin(0.5);
+    }).setOrigin(0.5), () => hint([['navV', tr`selecionar`], ['adjust', tr`ajustar`], ['back', tr`voltar`]]));
 
     this.highlight(0);
 
@@ -107,13 +109,13 @@ export class AudioScene extends Phaser.Scene {
       const v = Math.round((this.settings.musicVolume + delta) * 10) / 10;
       this.settings.musicVolume = Math.max(0, Math.min(1, v));
       bgm.volume = this.settings.musicVolume;
-      this.musicLabel.setText(`Música   ${Math.round(this.settings.musicVolume * 100)}%`);
+      this.musicLabel.setText(tr`Música   ${Math.round(this.settings.musicVolume * 100)}%`);
       this.drawBar(this.musicBar, 320, 260, this.settings.musicVolume, 0x44aaff);
     } else {
       const v = Math.round((this.settings.sfxVolume + delta) * 10) / 10;
       this.settings.sfxVolume = Math.max(0, Math.min(1, v));
       sound.sfxVolume = this.settings.sfxVolume;
-      this.sfxLabel.setText(`Efeitos  ${Math.round(this.settings.sfxVolume * 100)}%`);
+      this.sfxLabel.setText(tr`Efeitos  ${Math.round(this.settings.sfxVolume * 100)}%`);
       this.drawBar(this.sfxBar, 320, 320, this.settings.sfxVolume, 0x44ff88);
       sound.select();
     }

@@ -1,9 +1,12 @@
 import Phaser from 'phaser';
+import { unlockAchievement } from '../systems/Achievements';
 import { addImage, hasTex } from '../assets';
 import { META_UPGRADES, getMetaCost } from '../data/metaUpgrades';
 import { PURCHASABLE_ABILITIES } from '../data/purchasableAbilities';
 import { loadMeta, saveMeta } from '../utils/metaSave';
 import { FONT, COLORS } from '../theme';
+import { bindHint, hint } from '../input/glyphs';
+import { tr } from '../i18n';
 
 interface SelectableItem {
   name: string;
@@ -14,6 +17,8 @@ interface SelectableItem {
   canAfford: boolean;
   onBuy?: () => boolean | void;
   active?: boolean;
+  /** Linha separadora de seção (sem botão). */
+  divider?: boolean;
 }
 
 const ROW_H = 62;
@@ -50,7 +55,7 @@ export class ShopScene extends Phaser.Scene {
     overlay.fillStyle(0x000810);
     overlay.fillRect(0, 0, 1024, 640);
 
-    this.add.text(512, 40, '\u25c8 NÚCLEO DO SISTEMA \u25c8', {
+    this.add.text(512, 40, tr`◈ NÚCLEO DO SISTEMA ◈`, {
       fontFamily: FONT,
       fontSize: '28px',
       color: COLORS.gold,
@@ -97,11 +102,11 @@ export class ShopScene extends Phaser.Scene {
 
     this.rebuildItems();
 
-    this.add.text(512, 615, 'SETAS navegar | ENTER comprar | ESC sair', {
+    bindHint(this, this.add.text(512, 615, '', {
       fontFamily: FONT,
       fontSize: '12px',
       color: COLORS.dimText,
-    }).setOrigin(0.5);
+    }).setOrigin(0.5), () => hint([['nav', tr`navegar`], ['confirm', tr`comprar`], ['back', tr`sair`]]));
 
     this.updateHighlight();
 
@@ -176,8 +181,8 @@ export class ShopScene extends Phaser.Scene {
       this.container.add(cost);
 
       const btnLabel = isToggle
-        ? (item.active ? '[ ATIVA ]' : '[ DESATIVADA ]')
-        : item.canAfford ? '[ COMPRAR ]' : item.maxed ? '[ MAX ]' : '[---]';
+        ? (item.active ? tr`[ ATIVA ]` : tr`[ DESATIVADA ]`)
+        : item.divider ? '' : item.canAfford ? tr`[ COMPRAR ]` : item.maxed ? tr`[ MAX ]` : '[---]';
       const btnColor = isToggle
         ? (item.active ? COLORS.accent : COLORS.dimText)
         : item.canAfford ? COLORS.accent : COLORS.dimText;
@@ -245,7 +250,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private updateBitsDisplay() {
-    this.bitsText.setText(`Bits: ${this.meta.bits}`);
+    this.bitsText.setText(tr`Bits: ${this.meta.bits}`);
     if (this.bitsIcon) {
       this.bitsIcon.setPosition(512 - this.bitsText.width / 2 - 14, 78);
     }
@@ -275,24 +280,25 @@ export class ShopScene extends Phaser.Scene {
       const cost = getMetaCost(def, lvl);
       const canAfford = this.meta.bits >= cost && lvl < def.maxLevel;
       items.push({
-        name: `${def.name}  nv${lvl}/${def.maxLevel}`,
+        name: tr`${def.name}  nv${lvl}/${def.maxLevel}`,
         desc: def.description,
-        costLabel: canAfford || lvl < def.maxLevel ? `${cost} Bits` : '',
+        costLabel: canAfford || lvl < def.maxLevel ? tr`${cost} Bits` : '',
         maxed: lvl >= def.maxLevel,
         canAfford,
         onBuy: canAfford ? () => {
           this.meta.bits -= cost;
           this.meta.upgrades[def.id] = (this.meta.upgrades[def.id] ?? 0) + 1;
-          saveMeta(this.meta);
+          this.persistMeta();
         } : undefined,
       });
     }
 
     const divider: SelectableItem = {
-      name: '\u2500\u2500\u2500  HABILIDADES  \u2500\u2500\u2500',
-      desc: 'Habilidades universais (slot R)',
+      name: tr`───  HABILIDADES  ───`,
+      desc: tr`Habilidades universais (slot R)`,
       maxed: true,
       canAfford: false,
+      divider: true,
     };
     items.push(divider);
 
@@ -304,8 +310,8 @@ export class ShopScene extends Phaser.Scene {
       items.push({
         name: def.name,
         icon: def.icon,
-        desc: `CD: ${def.cooldown}  |  ${def.description}`,
-        costLabel: owned ? (active ? '[ATIVA]' : '[DESATIVADA]') : `${cost} Bits`,
+        desc: tr`CD: ${def.cooldown}  |  ${def.description}`,
+        costLabel: owned ? (active ? tr`[ATIVA]` : tr`[DESATIVADA]`) : tr`${cost} Bits`,
         maxed: false,
         canAfford: owned || canBuy,
         active: owned ? active : undefined,
@@ -315,7 +321,7 @@ export class ShopScene extends Phaser.Scene {
           ? () => {
               this.meta.bits -= cost;
               this.meta.purchasedAbilities = [...(this.meta.purchasedAbilities ?? []), def.id];
-              saveMeta(this.meta);
+              this.persistMeta();
               return true;
             }
           : undefined,
@@ -351,7 +357,7 @@ export class ShopScene extends Phaser.Scene {
     }).setOrigin(0.5);
     this.popupElements.push(text);
 
-    const ok = this.add.text(512, 380, '[ OK ]', {
+    const ok = this.add.text(512, 380, tr`[ OK ]`, {
       fontFamily: FONT,
       fontSize: '16px',
       color: COLORS.accent,
@@ -371,21 +377,29 @@ export class ShopScene extends Phaser.Scene {
     const active = this.meta.activeAbilities ?? [];
     if (active.includes(id)) {
       this.meta.activeAbilities = active.filter(a => a !== id);
-      saveMeta(this.meta);
+      this.persistMeta();
       return true;
     }
     if (active.length >= 2) {
       this.showPopup(
-        'Limite de habilidades ativas atingido!\n\n' +
-        'Limpador de Registro, Ping Sniper\n' +
-        'e Muralha de Dados: at\u00e9 2 ativas.\n' +
-        'Daemon: at\u00e9 1 ativa.\n\n' +
-        'Desative uma para ativar outra.'
+        tr`Limite de habilidades ativas atingido!\n\n` +
+        tr`Limpador de Registro, Ping Sniper\n` +
+        tr`e Muralha de Dados: até 2 ativas.\n` +
+        tr`Daemon: até 1 ativa.\n\n` +
+        tr`Desative uma para ativar outra.`
       );
       return false;
     }
     this.meta.activeAbilities = [...active, id];
-    saveMeta(this.meta);
+    this.persistMeta();
     return true;
+  }
+
+  /** Salva o meta-progresso e confere as conquistas da loja. */
+  private persistMeta() {
+    saveMeta(this.meta);
+    const owned = this.meta.purchasedAbilities ?? [];
+    if (PURCHASABLE_ABILITIES.every(a => owned.includes(a.id))) unlockAchievement('ACH_ALL_ABILITIES');
+    if (META_UPGRADES.every(u => (this.meta.upgrades[u.id] ?? 0) >= u.maxLevel)) unlockAchievement('ACH_MAX_META');
   }
 }

@@ -4,6 +4,8 @@ import { FONT, COLORS } from '../theme';
 import { loadMeta } from '../utils/metaSave';
 import { saveRun, deleteRunSave, deleteCheckpoint } from '../utils/runSave';
 import { bgm } from '../audio/BGMPlayer';
+import { bindHint, hint } from '../input/glyphs';
+import { tr } from '../i18n';
 
 export class PauseScene extends Phaser.Scene {
   private selectedIndex = 0;
@@ -33,14 +35,14 @@ export class PauseScene extends Phaser.Scene {
     midDivider.lineStyle(1, 0x1a3a2a);
     midDivider.lineBetween(512, 110, 512, 540);
 
-    this.add.text(320, 100, 'MENU', {
+    this.add.text(320, 100, tr`MENU`, {
       fontFamily: FONT,
       fontSize: '20px',
       color: COLORS.accent,
       fontStyle: 'bold',
     }).setOrigin(0.5);
 
-    this.add.text(724, 100, 'STATUS', {
+    this.add.text(724, 100, tr`STATUS`, {
       fontFamily: FONT,
       fontSize: '20px',
       color: COLORS.accent,
@@ -52,18 +54,18 @@ export class PauseScene extends Phaser.Scene {
     divTop.lineBetween(160, 120, 480, 120);
     divTop.lineBetween(560, 120, 888, 120);
 
-    this.addButton(320, 170, '[ Continuar ]', COLORS.subtitle, () => this.resumeGame());
-    this.addButton(320, 230, '[ Salvar e Sair ]', COLORS.gold, () => this.saveAndQuit());
-    this.addButton(320, 290, '[ Compêndio ]', COLORS.subtitle, () => this.openCompendium());
-    this.addButton(320, 350, '[ Reiniciar ]', COLORS.abilityCd, () => this.restartGame());
-    this.addButton(320, 410, '[ Configurações ]', COLORS.menuAccent, () => this.openConfig());
-    this.addButton(320, 470, '[ Menu Inicial ]', COLORS.gold, () => this.goToMainMenu());
+    this.addButton(320, 170, tr`[ Continuar ]`, COLORS.subtitle, () => this.resumeGame());
+    this.addButton(320, 230, tr`[ Salvar e Sair ]`, COLORS.gold, () => this.saveAndQuit());
+    this.addButton(320, 290, tr`[ Compêndio ]`, COLORS.subtitle, () => this.openCompendium());
+    this.addButton(320, 350, tr`[ Reiniciar ]`, COLORS.abilityCd, () => this.restartGame());
+    this.addButton(320, 410, tr`[ Configurações ]`, COLORS.menuAccent, () => this.openConfig());
+    this.addButton(320, 470, tr`[ Menu Inicial ]`, COLORS.gold, () => this.goToMainMenu());
 
-    this.add.text(320, 530, 'Setas | ENTER | ESC', {
+    bindHint(this, this.add.text(320, 530, '', {
       fontFamily: FONT,
       fontSize: '11px',
       color: COLORS.dimText,
-    }).setOrigin(0.5);
+    }).setOrigin(0.5), () => hint([['nav', tr`navegar`], ['confirm', tr`selecionar`], ['back', tr`voltar`]]));
 
     if (player) {
       this.buildStatsPanel(player);
@@ -97,9 +99,9 @@ export class PauseScene extends Phaser.Scene {
 
     const lines: { label: string; value: string; color?: string }[] = [];
 
-    lines.push({ label: 'Classe:', value: player.classDef?.name ?? player.name, color: COLORS.gold });
-    lines.push({ label: 'Andar:', value: `/system/${player.floor}`, color: COLORS.subtitle });
-    lines.push({ label: 'Nível:', value: `${player.level}`, color: COLORS.accent });
+    lines.push({ label: tr`Classe:`, value: player.classDef?.name ?? player.name, color: COLORS.gold });
+    lines.push({ label: tr`Andar:`, value: `/system/${player.floor}`, color: COLORS.subtitle });
+    lines.push({ label: tr`Nível:`, value: `${player.level}`, color: COLORS.accent });
     lines.push({ label: 'XP:', value: `${player.xp} / ${player.xpToNext}`, color: COLORS.muted });
 
     const usedSlots = player.inventory ? player.inventory.filter((s: any) => s !== null).length : 0;
@@ -107,11 +109,11 @@ export class PauseScene extends Phaser.Scene {
 
     const stats: { label: string; value: string; meta: string }[] = [
       { label: 'HP', value: `${player.hp}/${player.maxHp}`, meta: metaHp > 0 ? `+${metaHp * 5}` : '' },
-      { label: 'ATK', value: `${player.effectiveAtk ?? player.attack}`, meta: metaAtk > 0 ? `+${metaAtk * 2}` : '' },
-      { label: 'DEF', value: `${player.effectiveDef ?? player.defense}`, meta: metaDef > 0 ? `+${metaDef}` : '' },
-      { label: 'FOV', value: `${player.effectiveFov}`, meta: metaFov > 0 ? `+${metaFov}` : '' },
-      { label: 'INV', value: `${usedSlots}/${totalSlots}`, meta: metaInv > 0 ? `+${metaInv}` : '' },
-      { label: 'VEL', value: `${player.effectiveMoveSpeed ?? player.moveSpeed}`, meta: '' },
+      { label: tr`ATK`, value: `${player.effectiveAtk ?? player.attack}`, meta: metaAtk > 0 ? `+${metaAtk * 2}` : '' },
+      { label: tr`DEF`, value: `${player.effectiveDef ?? player.defense}`, meta: metaDef > 0 ? `+${metaDef}` : '' },
+      { label: tr`FOV`, value: `${player.effectiveFov}`, meta: metaFov > 0 ? `+${metaFov}` : '' },
+      { label: tr`INV`, value: `${usedSlots}/${totalSlots}`, meta: metaInv > 0 ? `+${metaInv}` : '' },
+      { label: tr`VEL`, value: `${player.effectiveMoveSpeed ?? player.moveSpeed}`, meta: '' },
     ];
 
     const lineH = 18;

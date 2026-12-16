@@ -3,6 +3,8 @@ import { addImage } from '../assets';
 import { CLASSES } from '../data/classes';
 import { sound } from '../audio/SoundManager';
 import { FONT, COLORS } from '../theme';
+import { bindHint, hint } from '../input/glyphs';
+import { tr } from '../i18n';
 
 const CLASS_MAP: Record<string, { name: string; textureKey: string }> = {};
 for (const c of CLASSES) {
@@ -39,7 +41,7 @@ export class ClassUnlockScene extends Phaser.Scene {
     panel.lineStyle(2, 0x44ddbb);
     panel.strokeRoundedRect(212, 120, 600, 400, 6);
 
-    this.add.text(512, 180, 'NOVA CLASSE DESBLOQUEADA', {
+    this.add.text(512, 180, tr`NOVA CLASSE DESBLOQUEADA`, {
       fontFamily: FONT,
       fontSize: '22px',
       color: COLORS.accent,
@@ -57,14 +59,14 @@ export class ClassUnlockScene extends Phaser.Scene {
       }).setOrigin(0.5);
     }
 
-    this.addButton(512, 390, '[ Continuar ]', COLORS.subtitle, () => this.continueGame());
-    this.addButton(512, 440, '[ Menu Inicial ]', COLORS.gold, () => this.goToMainMenu());
+    this.addButton(512, 390, tr`[ Continuar ]`, COLORS.subtitle, () => this.continueGame());
+    this.addButton(512, 440, tr`[ Menu Inicial ]`, COLORS.gold, () => this.goToMainMenu());
 
-    this.add.text(512, 500, 'ENTER Continuar | ESC Menu Inicial', {
+    bindHint(this, this.add.text(512, 500, '', {
       fontFamily: FONT,
       fontSize: '11px',
       color: COLORS.dimText,
-    }).setOrigin(0.5);
+    }).setOrigin(0.5), () => hint([['confirm', tr`Continuar`], ['back', tr`Menu Inicial`]]));
 
     this.highlight(0);
 

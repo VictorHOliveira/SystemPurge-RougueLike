@@ -2,10 +2,14 @@ import Phaser from 'phaser';
 import { addImage, hasTex } from '../assets';
 import { CLASSES } from '../data/classes';
 import { sound } from '../audio/SoundManager';
-import { loadBindings, displayKey } from '../data/keybindings';
+import { loadBindings } from '../data/keybindings';
+import { inputLabel } from '../input/glyphs';
 import { FONT, COLORS, FONT_SIZES } from '../theme';
 import { loadMeta, saveMeta } from '../utils/metaSave';
 import { CLASS_FLOOR_UNLOCK } from '../data/metaUpgrades';
+import { classAvailableInEdition } from '../edition';
+import { bindHint, hint } from '../input/glyphs';
+import { tr } from '../i18n';
 
 const CARD_W = 224;
 const CARD_H = 460;
@@ -31,7 +35,7 @@ export class ClassSelectScene extends Phaser.Scene {
     bg.fillStyle(0x000810);
     bg.fillRect(0, 0, 1024, 640);
 
-    this.add.text(512, 40, 'SELECIONE SUA CLASSE', {
+    this.add.text(512, 40, tr`SELECIONE SUA CLASSE`, {
       fontFamily: FONT,
       fontSize: '26px',
       color: COLORS.accent,
@@ -45,11 +49,11 @@ export class ClassSelectScene extends Phaser.Scene {
     CLASSES.forEach((c, i) => this.drawCard(i, c));
     this.updateCardHighlights();
 
-    this.add.text(512, 600, '\u2190 \u2192 Navegar | ENTER para selecionar | ESC voltar', {
+    bindHint(this, this.add.text(512, 600, '', {
       fontFamily: FONT,
       fontSize: '13px',
       color: COLORS.dimText,
-    }).setOrigin(0.5);
+    }).setOrigin(0.5), () => hint([['navH', tr`Navegar`], ['confirm', tr`para selecionar`], ['back', tr`voltar`]]));
 
     this.input.keyboard?.on('keydown', this.handleKey, this);
     this.events.on('shutdown', () => {
@@ -106,7 +110,7 @@ export class ClassSelectScene extends Phaser.Scene {
 
     this.add.text(cx + w / 2, y + 152, c.description, {
       fontFamily: FONT,
-      fontSize: '9px',
+      fontSize: '10px',
       color: COLORS.subtitleText,
       align: 'center',
       wordWrap: { width: w - 64 },
@@ -114,10 +118,10 @@ export class ClassSelectScene extends Phaser.Scene {
 
     const statsY = y + 190;
     const stats = [
-      `HP: ${c.hp}`,
-      `ATQ: ${c.attack}`,
-      `DEF: ${c.defense}`,
-      `VEL: ${c.moveSpeed.toFixed(1)}x`,
+      tr`HP: ${c.hp}`,
+      tr`ATQ: ${c.attack}`,
+      tr`DEF: ${c.defense}`,
+      tr`VEL: ${c.moveSpeed.toFixed(1)}x`,
     ];
     stats.forEach((s, i) => {
       this.add.text(cx + w / 2, statsY + i * 18, s, {
@@ -129,14 +133,14 @@ export class ClassSelectScene extends Phaser.Scene {
 
     const passY = statsY + stats.length * 18 + 9;
     const passives: string[] = [];
-    if (!c.canMelee) passives.push('Sem corpo a corpo');
-    if (c.meleeBonus > 0) passives.push(`Corpo a corpo +${c.meleeBonus}`);
-    if (c.meleeMultiplier < 1) passives.push(`Dano melee ${c.meleeMultiplier * 100}%`);
-    if (c.ignoreDefense) passives.push('Ignora defesa no melee');
-    if (c.projectilesPierce) passives.push('Projéteis perfurantes');
-    if (c.reflectPercent > 0) passives.push(`Reflete ${c.reflectPercent}% dano`);
-    if (c.pressureDamage > 0) passives.push(`Pressão ${c.pressureDamage}/turno`);
-    if (!c.canShoot && c.id === 'limpador') passives.push('Apenas corpo a corpo');
+    if (!c.canMelee) passives.push(tr`Sem corpo a corpo`);
+    if (c.meleeBonus > 0) passives.push(tr`Corpo a corpo +${c.meleeBonus}`);
+    if (c.meleeMultiplier < 1) passives.push(tr`Dano melee ${c.meleeMultiplier * 100}%`);
+    if (c.ignoreDefense) passives.push(tr`Ignora defesa no melee`);
+    if (c.projectilesPierce) passives.push(tr`Projéteis perfurantes`);
+    if (c.reflectPercent > 0) passives.push(tr`Reflete ${c.reflectPercent}% dano`);
+    if (c.pressureDamage > 0) passives.push(tr`Pressão ${c.pressureDamage}/turno`);
+    if (!c.canShoot && c.id === 'limpador') passives.push(tr`Apenas corpo a corpo`);
     passives.forEach((p, i) => {
       this.add.text(cx + w / 2, passY + i * 12, `\u25b8 ${p}`, {
         fontFamily: FONT,
@@ -147,11 +151,13 @@ export class ClassSelectScene extends Phaser.Scene {
     });
 
     const meta = loadMeta();
-    const unlocked = meta.unlocks[c.id] ?? false;
+    const inEdition = classAvailableInEdition(c.id);
+    const unlocked = (meta.unlocks[c.id] ?? false) && inEdition;
     const reqFloor = CLASS_FLOOR_UNLOCK[c.id];
 
     if (!unlocked) {
-      this.add.text(cx + w - 36, y + 46, reqFloor ? `\u{1F512} Andar ${reqFloor}` : '\u{1F512}', {
+      const lockText = !inEdition ? tr`\u{1F512} Versão completa` : reqFloor ? tr`\u{1F512} Andar ${reqFloor}` : '\u{1F512}';
+      this.add.text(cx + w - 36, y + 46, lockText, {
         fontFamily: FONT,
         fontSize: '10px',
         color: COLORS.gold,
@@ -160,23 +166,26 @@ export class ClassSelectScene extends Phaser.Scene {
     }
 
     const b = loadBindings();
+    // Empilha de cima para baixo: textos que quebram em várias linhas (comum em inglês)
+    // empurram o próximo bloco em vez de se sobrepor.
+    let ay = y + 305;
     c.abilities.forEach((a, i) => {
-      const ay = y + 312 + i * 52;
-      const keyLabel = displayKey(i === 0 ? b.ability_0 : b.ability_1);
-      this.add.text(cx + w / 2, ay, `[${keyLabel}] ${a.name} (CD ${a.cooldown})`, {
+      const keyLabel = inputLabel(i === 0 ? 'ability_0' : 'ability_1', b);
+      const title = this.add.text(cx + w / 2, ay, tr`[${keyLabel}] ${a.name} (CD ${a.cooldown})`, {
         fontFamily: FONT,
-        fontSize: '9px',
+        fontSize: '10px',
         color: COLORS.subtitle,
         align: 'center',
         wordWrap: { width: w - 64 },
-      }).setOrigin(0.5);
-      this.add.text(cx + w / 2, ay + 13, a.description, {
+      }).setOrigin(0.5, 0);
+      const desc = this.add.text(cx + w / 2, ay + title.height + 1, a.description, {
         fontFamily: FONT,
         fontSize: '10px',
         color: COLORS.logText,
         align: 'center',
         wordWrap: { width: w - 64 },
-      }).setOrigin(0.5);
+      }).setOrigin(0.5, 0);
+      ay = desc.y + desc.height + 12;
     });
   }
 
@@ -199,7 +208,7 @@ export class ClassSelectScene extends Phaser.Scene {
     const classDef = CLASSES[this.selectedIndex];
     const meta = loadMeta();
 
-    if (!meta.unlocks[classDef.id]) {
+    if (!meta.unlocks[classDef.id] || !classAvailableInEdition(classDef.id)) {
       sound.select();
       return;
     }

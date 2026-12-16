@@ -41,16 +41,18 @@ export const COLORS = {
 };
 
 export const FONT_SIZES = {
+  // Tamanho mínimo: no Steam Deck (1280×800) tudo fica 1,25× maior; a Steam exige ≥ 9px
+  // e recomenda 12px, por isso nada aqui fica abaixo de 9px (≈ 11px no Deck).
   header: '14px',
   subtitle: '11px',
   class: '10px',
-  hpText: '9px',
-  xpText: '7px',
+  hpText: '10px',
+  xpText: '9px',
   stats: '10px',
   ability: '12px',
   upgrade: '10px',
   log: '10px',
-  footer: '9px',
+  footer: '10px',
   panelTitle: '10px',
   mainTitle: '52px',
   classTitle: '32px',

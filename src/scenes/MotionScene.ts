@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { FONT, COLORS } from '../theme';
 import { sound } from '../audio/SoundManager';
 import { loadMotionSettings, saveMotionSettings, CAMERA_SMOOTHING_MAX, type MotionSettings } from '../utils/motionSave';
+import { bindHint, hint } from '../input/glyphs';
+import { tr } from '../i18n';
 
 /** Configurações de movimento: suavidade da câmera e "pulo" do passo. */
 export class MotionScene extends Phaser.Scene {
@@ -34,7 +36,7 @@ export class MotionScene extends Phaser.Scene {
     panel.lineStyle(2, 0x2a4a3a);
     panel.strokeRoundedRect(270, 130, 484, 300, 6);
 
-    this.add.text(512, 165, 'CONFIG MOVIMENTO', {
+    this.add.text(512, 165, tr`CONFIG MOVIMENTO`, {
       fontFamily: FONT,
       fontSize: '24px',
       color: '#44aaff',
@@ -58,17 +60,17 @@ export class MotionScene extends Phaser.Scene {
       color: COLORS.lightText,
     });
 
-    this.add.text(512, 345, '0 = câmera sem atraso  ·  10 = bem suave', {
+    this.add.text(512, 345, tr`0 = câmera sem atraso  ·  10 = bem suave`, {
       fontFamily: FONT,
       fontSize: '12px',
       color: COLORS.dimText,
     }).setOrigin(0.5);
 
-    this.add.text(512, 385, '↑↓ selecionar  ← → ajustar  ENTER alternar  ESC voltar', {
+    bindHint(this, this.add.text(512, 385, '', {
       fontFamily: FONT,
       fontSize: '12px',
       color: COLORS.dimText,
-    }).setOrigin(0.5);
+    }).setOrigin(0.5), () => hint([['navV', tr`selecionar`], ['adjust', tr`ajustar`], ['confirm', tr`alternar`], ['back', tr`voltar`]]));
 
     this.refresh();
 
@@ -80,8 +82,8 @@ export class MotionScene extends Phaser.Scene {
 
   private refresh() {
     const lvl = this.settings.cameraSmoothing;
-    this.cameraLabel.setText(`Suavidade da câmera   ${lvl === 0 ? 'DESLIGADA' : lvl}`);
-    this.bobLabel.setText(`Pulo do passo        ${this.settings.stepBob ? 'LIGADO' : 'DESLIGADO'}`);
+    this.cameraLabel.setText(tr`Suavidade da câmera   ${lvl === 0 ? tr`DESLIGADA` : lvl}`);
+    this.bobLabel.setText(tr`Pulo do passo        ${this.settings.stepBob ? tr`LIGADO` : tr`DESLIGADO`}`);
     this.drawBar(this.cameraBar, 320, 250, lvl / CAMERA_SMOOTHING_MAX, 0x44aaff);
     this.cameraLabel.setColor(this.selectedIndex === 0 ? COLORS.accent : COLORS.lightText);
     this.bobLabel.setColor(this.selectedIndex === 1 ? COLORS.accent : COLORS.lightText);

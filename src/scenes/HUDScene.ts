@@ -4,9 +4,12 @@ import { version } from '../../package.json';
 import { ALL_ITEMS } from '../data/items';
 import { CLASSES } from '../data/classes';
 import { ALL_UPGRADES } from '../data/upgrades';
-import { loadBindings, displayKey, type Bindings } from '../data/keybindings';
+import { loadBindings, type Bindings, type GameAction } from '../data/keybindings';
+import { inputLabel, padName } from '../input/glyphs';
+import { getInputMode, onInputModeChange } from '../input/inputMode';
 import { RegistryKeys } from '../RegistryKeys';
 import { FONT, COLORS, FONT_SIZES } from '../theme';
+import { tr } from '../i18n';
 
 const HUD_X = 648;
 const PANEL_W = 358;
@@ -97,6 +100,13 @@ export class HUDScene extends Phaser.Scene {
     this.events.off('wake', this.onResume, this);
     this.events.on('resume', this.onResume, this);
     this.events.on('wake', this.onResume, this);
+    // Trocou entre teclado e controle: redesenha os rótulos de teclas/botões.
+    const offMode = onInputModeChange(() => {
+      this.sigAbilities = '';
+      this.sigFooter = '';
+      this.lastHudVersion = -1;
+    });
+    this.events.once('shutdown', offMode);
     this.lowHpActive = false;
     this.lowHpTween = undefined;
     this.abilTexts = [];
@@ -221,7 +231,7 @@ export class HUDScene extends Phaser.Scene {
 
     const cx = HUD_X + 14;
 
-    this.abilTitle = this.add.text(cx, p2y + 4, '\u203a HABILIDADES', {
+    this.abilTitle = this.add.text(cx, p2y + 4, tr`› HABILIDADES`, {
       fontFamily: FONT,
       fontSize: FONT_SIZES.panelTitle,
       color: COLORS.lightText,
@@ -244,7 +254,7 @@ export class HUDScene extends Phaser.Scene {
       }));
     }
 
-    this.itemTitle = this.add.text(825, p2y + 4, 'ITENS', {
+    this.itemTitle = this.add.text(825, p2y + 4, tr`ITENS`, {
       fontFamily: FONT,
       fontSize: FONT_SIZES.panelTitle,
       color: COLORS.lightText,
@@ -267,7 +277,7 @@ export class HUDScene extends Phaser.Scene {
     const p3h = 190;
     this.panelRect(this.panel3, p3y, p3h);
 
-    this.upgradeTitle = this.add.text(HUD_X + 14, p3y + 4, '\u203a MELHORIAS', {
+    this.upgradeTitle = this.add.text(HUD_X + 14, p3y + 4, tr`› MELHORIAS`, {
       fontFamily: FONT,
       fontSize: FONT_SIZES.panelTitle,
       color: COLORS.lightText,
@@ -286,7 +296,7 @@ export class HUDScene extends Phaser.Scene {
     const p4h = 130;
     this.panelRect(this.panel4, p4y, p4h);
 
-    this.logHeader = this.add.text(HUD_X + 14, p4y + 4, '\u203a LOG DO SISTEMA', {
+    this.logHeader = this.add.text(HUD_X + 14, p4y + 4, tr`› LOG DO SISTEMA`, {
       fontFamily: FONT,
       fontSize: FONT_SIZES.panelTitle,
       color: COLORS.lightText,
@@ -313,13 +323,14 @@ export class HUDScene extends Phaser.Scene {
     });
   }
 
+  // As palavras-chave também passam pela tradução (tr) para colorir o log em qualquer idioma.
   private messageColor(msg: string): string {
-    if (msg.includes('***') || msg.includes('ATUALIZADO')) return COLORS.warning;
-    if (msg.includes('FALHOU')) return COLORS.error;
-    if ((msg.includes('acerta') || msg.includes('EXPLODE')) && msg.includes('dano')) return COLORS.logDano;
-    if (msg.includes('Armadilha de dados')) return COLORS.logDano;
-    if (msg.includes('neutralizado')) return COLORS.logMorte;
-    if (msg.includes('---') || msg.includes('Acessando') || msg.includes('SYSTEM PURGE') || msg.includes('Kernel')) return COLORS.logSistema;
+    if (msg.includes('***') || msg.includes(tr`ATUALIZADO`)) return COLORS.warning;
+    if (msg.includes(tr`FALHOU`)) return COLORS.error;
+    if ((msg.includes(tr`acerta`) || msg.includes(tr`EXPLODE`)) && msg.includes(tr`dano`)) return COLORS.logDano;
+    if (msg.includes(tr`Armadilha de dados`)) return COLORS.logDano;
+    if (msg.includes(tr`neutralizado`)) return COLORS.logMorte;
+    if (msg.includes('---') || msg.includes(tr`Acessando`) || msg.includes(tr`SYSTEM KNIGHTS`) || msg.includes(tr`Kernel`)) return COLORS.logSistema;
     return COLORS.muted;
   }
 
@@ -371,9 +382,9 @@ export class HUDScene extends Phaser.Scene {
 
     this.updatePanel1({ name, level, floor, className, bleedTicks, defenseBuff, hasFatalGuard, hasDodge, hasRegen, reflectBuff, tempAtk, tempAtkMultiplier, tempAtkCharges, shieldCharges, tempDef: (this.registry.get(R.tempDefBonus) as number) ?? 0, hp, maxHp, xp, xpN, kills, atk, def, baseFov, bonusFov, moveSpeed, bossAlive, bossVisible });
 
-    const abilKey0 = displayKey(b.ability_0);
-    const abilKey1 = displayKey(b.ability_1);
-    const abilKey2 = displayKey(b.ability_2);
+    const abilKey0 = inputLabel('ability_0', b);
+    const abilKey1 = inputLabel('ability_1', b);
+    const abilKey2 = inputLabel('ability_2', b);
     this.updatePanel2_3(abilities, cooldowns, inventory, unlockedSlots, effectiveAtk, hp, maxHp, [abilKey0, abilKey1, abilKey2], b);
     this.updatePanel4(upgradesMap);
     this.updatePanel5(msgs);
@@ -382,13 +393,13 @@ export class HUDScene extends Phaser.Scene {
 
   private updatePanel1(data: { name: string; level: number; floor: number; className: string; bleedTicks: number; defenseBuff: number; hasFatalGuard: boolean; hasDodge: boolean; hasRegen: boolean; reflectBuff: number; tempAtk: number; tempAtkMultiplier: number; tempAtkCharges: number; shieldCharges: number; tempDef: number; hp: number; maxHp: number; xp: number; xpN: number; kills: number; atk: number; def: number; baseFov: number; bonusFov: number; moveSpeed: number; bossAlive: boolean; bossVisible: boolean }) {
     this.headerText.setText(data.name);
-    let classLine = `Nv ${data.level}  \u2502  /system/${data.floor}  \u2502  ${data.className}`;
-    if (data.bleedTicks > 0) classLine += '   \u25b8 SANGRA';
-    if (data.defenseBuff > 0) classLine += '   \u25b8 CRIPTO';
-    if (data.tempAtkMultiplier > 1) classLine += `   \u25b8 ATQ x${data.tempAtkMultiplier} (${data.tempAtkCharges})`;
-    if (data.shieldCharges > 0) classLine += `   \u25b8 BARREIRA ${data.shieldCharges}`;
-    if (data.hasFatalGuard) classLine += '   \u25b8 BOOT';
-    if (data.bossAlive) classLine += data.bossVisible ? '   \u25b8 BOSS \u00c0 VISTA' : '   \u25b8 BOSS';
+    let classLine = tr`Nv ${data.level}  \u2502  /system/${data.floor}  \u2502  ${data.className}`;
+    if (data.bleedTicks > 0) classLine += tr`   ▸ SANGRA`;
+    if (data.defenseBuff > 0) classLine += tr`   ▸ CRIPTO`;
+    if (data.tempAtkMultiplier > 1) classLine += tr`   \u25b8 ATQ x${data.tempAtkMultiplier} (${data.tempAtkCharges})`;
+    if (data.shieldCharges > 0) classLine += tr`   \u25b8 BARREIRA ${data.shieldCharges}`;
+    if (data.hasFatalGuard) classLine += tr`   ▸ BOOT`;
+    if (data.bossAlive) classLine += data.bossVisible ? tr`   ▸ BOSS À VISTA` : tr`   ▸ BOSS`;
     this.classText.setText(classLine);
 
     const y = 6;
@@ -415,7 +426,7 @@ export class HUDScene extends Phaser.Scene {
       this.hpBarFill.fillStyle(this.lowHpActive ? 0xff4444 : 0x00ff88);
       this.hpBarFill.fillRect(HUD_X + 15, y + 45, Math.floor((barW - 2) * hpPct), 12);
     }
-    this.hpText.setText(this.lowHpActive ? `${data.hp}/${data.maxHp}  \u25b8 VIDA CR\u00cdTICA` : `${data.hp}/${data.maxHp}`);
+    this.hpText.setText(this.lowHpActive ? tr`${data.hp}/${data.maxHp}  \u25b8 VIDA CR\u00cdTICA` : `${data.hp}/${data.maxHp}`);
     this.hpText.setColor(this.lowHpActive ? '#ff6644' : '#ffffff');
 
     const xpPct = Math.max(0, Math.min(1, data.xp / data.xpN));
@@ -424,9 +435,9 @@ export class HUDScene extends Phaser.Scene {
       this.xpBarFill.fillStyle(0x4488ff);
       this.xpBarFill.fillRect(HUD_X + 15, y + 61, Math.floor((barW - 2) * xpPct), 6);
     }
-    this.xpText.setText(`XP ${data.xp}/${data.xpN}`);
+    this.xpText.setText(tr`XP ${data.xp}/${data.xpN}`);
     const effectiveAtk = Math.floor((data.atk + data.tempAtk) * data.tempAtkMultiplier);
-    this.statsText.setText(`ATQ ${effectiveAtk}  DEF ${data.def}  VIS ${data.baseFov + data.bonusFov}  VEL ${data.moveSpeed.toFixed(1)}x  ABATES ${data.kills}`);
+    this.statsText.setText(tr`ATQ ${effectiveAtk}  DEF ${data.def}  VIS ${data.baseFov + data.bonusFov}  VEL ${data.moveSpeed.toFixed(1)}x  ABATES ${data.kills}`);
     this.statusIcons[0].setVisible(data.bleedTicks > 0);
     this.statusIcons[1].setVisible(data.defenseBuff > 0);
     this.statusIcons[2].setVisible(data.hasFatalGuard);
@@ -491,7 +502,7 @@ export class HUDScene extends Phaser.Scene {
     const itemX = 825;
     curY = p2y + 22;
     for (let i = 0; i < 6; i++) {
-      const key = displayKey(i === 0 ? b.item_0 : i === 1 ? b.item_1 : i === 2 ? b.item_2 : i === 3 ? b.item_3 : i === 4 ? b.item_4 : b.item_5);
+      const key = inputLabel(`item_${i}` as GameAction, b);
       const locked = i >= unlockedSlots;
       if (locked) {
         this.invTexts[i].setText(`[${key}]  \u{1F512}`);
@@ -527,7 +538,7 @@ export class HUDScene extends Phaser.Scene {
     for (const [id, lvl] of upgradesMap) {
       const displayName = UPGRADE_LOOKUP[id];
       if (!displayName) continue;
-      const suffix = lvl > 1 ? ` (nv${lvl})` : '';
+      const suffix = lvl > 1 ? tr` (nv${lvl})` : '';
       entries.push(`\u2022 ${displayName}${suffix}`);
     }
     const mid = Math.ceil(entries.length / 2);
@@ -572,33 +583,36 @@ export class HUDScene extends Phaser.Scene {
   }
 
   private updateFooter(b: Bindings) {
-    const abil0 = displayKey(b.ability_0);
-    const abil1 = displayKey(b.ability_1);
-    const abil2 = displayKey(b.ability_2);
-    const inv0 = displayKey(b.item_0);
-    const inv1 = displayKey(b.item_1);
-    const inv2 = displayKey(b.item_2);
-    const inv3 = displayKey(b.item_3);
-    const inv4 = displayKey(b.item_4);
-    const inv5 = displayKey(b.item_5);
-    const sig = `${abil0}${abil1}${abil2}${inv0}${inv1}${inv2}${inv3}${inv4}${inv5}`;
+    const abil0 = inputLabel('ability_0', b);
+    const abil1 = inputLabel('ability_1', b);
+    const abil2 = inputLabel('ability_2', b);
+    const inv0 = inputLabel('item_0', b);
+    const inv1 = inputLabel('item_1', b);
+    const inv2 = inputLabel('item_2', b);
+    const inv3 = inputLabel('item_3', b);
+    const inv4 = inputLabel('item_4', b);
+    const inv5 = inputLabel('item_5', b);
+    const sig = `${getInputMode()}${abil0}${abil1}${abil2}${inv0}${inv1}${inv2}${inv3}${inv4}${inv5}`;
     if (sig === this.sigFooter) return;
     this.sigFooter = sig;
-    this.footerText.setText(`System Purge v${version}    [${abil0}/${abil1}/${abil2}] Hab  [${inv0}-${inv1}-${inv2}-${inv3}-${inv4}-${inv5}] Usar`);
+    const items = getInputMode() === 'gamepad'
+      ? `${padName('lb')}+${[inv0, inv1, inv2, inv3, inv4, inv5].map(l => l.split('+').pop()).join('/')}`
+      : `${inv0}-${inv1}-${inv2}-${inv3}-${inv4}-${inv5}`;
+    this.footerText.setText(tr`System Knights v${version}    [${abil0}/${abil1}/${abil2}] Hab  [${items}] Usar`);
   }
 
   private abilityStats(a: { type: string; damage?: number; duration?: number }, effectiveAtk: number, hp: number, maxHp: number): string {
     switch (a.type) {
-      case 'melee_aoe': return '[ATQ - DEF]';
-      case 'projectile_barrage': return '[ATQ \u00d71,5]';
+      case 'melee_aoe': return tr`[ATQ - DEF]`;
+      case 'projectile_barrage': return tr`[ATQ ×1,5]`;
       case 'defense_buff': return `[-50% ${a.duration ?? 3}a]`;
-      case 'aoe_damage': return a.duration ? `[${a.damage ?? 8} + sangra]` : `[${a.damage ?? 8}]`;
-      case 'dot': return a.duration ? `[${a.damage ?? 10} + sangra ${a.duration}t]` : `[${a.damage ?? 10}]`;
-      case 'heal': return `[cura ~${Math.max(1, Math.floor((maxHp - hp) * 0.5))}]`;
-      case 'self_buff': return `[ATQ x${a.damage ?? 2} ${a.duration ?? 10}a]`;
-      case 'shield': return `[absorve ${a.duration ?? 2}a]`;
+      case 'aoe_damage': return a.duration ? tr`[${a.damage ?? 8} + sangra]` : `[${a.damage ?? 8}]`;
+      case 'dot': return a.duration ? tr`[${a.damage ?? 10} + sangra ${a.duration}t]` : `[${a.damage ?? 10}]`;
+      case 'heal': return tr`[cura ~${Math.max(1, Math.floor((maxHp - hp) * 0.5))}]`;
+      case 'self_buff': return tr`[ATQ x${a.damage ?? 2} ${a.duration ?? 10}a]`;
+      case 'shield': return tr`[absorve ${a.duration ?? 2}a]`;
       case 'knockback': return '[empurra]';
-      case 'reflect_buff': return `[reflete ${a.duration ?? 2}a]`;
+      case 'reflect_buff': return tr`[reflete ${a.duration ?? 2}a]`;
       default: return '';
     }
   }

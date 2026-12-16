@@ -3,7 +3,12 @@ import { version } from '../../package.json';
 import { trackEvent } from '../analytics';
 import { sound } from '../audio/SoundManager';
 import { ATLAS_KEY, registerAtlas } from '../assets';
+import { onAchievementUnlocked, syncAchievementsToSteam } from '../systems/Achievements';
+import { getDesktop } from '../desktop';
+import { showToast } from '../ui/Toast';
+import { COLORS } from '../theme';
 import { ATLAS_VERSION } from '../generated/atlasVersion';
+import { tr } from '../i18n';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -22,11 +27,29 @@ export class BootScene extends Phaser.Scene {
 
   create() {
     registerAtlas(this);
+    this.setupAchievements();
     this.generateParticleTexture();
     this.generateGlowTexture();
     sound.init();
     trackEvent('game_start', { version });
     this.scene.start('MainMenu');
+  }
+
+  /**
+   * Conquistas: reenvia à Steam as já obtidas e, sem Steam (navegador/itch.io), mostra
+   * um aviso no jogo quando uma nova é desbloqueada (com Steam, o próprio overlay avisa).
+   */
+  private setupAchievements() {
+    syncAchievementsToSteam();
+    onAchievementUnlocked(def => {
+      if (getDesktop()?.steam?.available) return;
+      const game = this.game;
+      const target = game.scene.isActive('Game')
+        ? game.scene.getScene('Game')
+        : game.scene.getScenes(true).slice(-1)[0];
+      if (!target) return;
+      showToast(target, { title: tr`CONQUISTA: ${def.name}`, detail: def.description, color: COLORS.gold, duration: 2500 });
+    });
   }
 
   /** Brilho radial branco (centro opaco → borda transparente), tingido em jogo para as auras. */

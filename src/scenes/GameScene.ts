@@ -28,6 +28,9 @@ import type { EnemyTemplate } from '../data/enemies';
 import { bgm } from '../audio/BGMPlayer';
 import { COLORS } from '../theme';
 import { showToast } from '../ui/Toast';
+import { IS_DEMO } from '../edition';
+import { unlockAchievement, addStat, setPresence, CLASS_ACHIEVEMENT, FLOOR_ACHIEVEMENTS } from '../systems/Achievements';
+import { tr } from '../i18n';
 
 export class GameScene extends Phaser.Scene {
   state!: GameState;
@@ -67,6 +70,7 @@ export class GameScene extends Phaser.Scene {
     this.renderSystem.syncEntitySprites();
     this.syncStaticRegistry();
     this.syncRegistry();
+    this.checkProgressAchievements();
   };
 
   create() {
@@ -115,6 +119,8 @@ export class GameScene extends Phaser.Scene {
       onMapRevealed: () => this.renderSystem.markAllDirty(),
       endTurn: () => this.endTurn(),
       onBossRewardsComplete: () => {
+        // Na demo as outras classes não são desbloqueadas.
+        if (IS_DEMO) return;
         const meta = loadMeta();
         const floor = this.state.player.floor;
         let newUnlock: string | null = null;
@@ -122,6 +128,7 @@ export class GameScene extends Phaser.Scene {
           if (floor >= reqFloor && !meta.unlocks[classId]) {
             meta.unlocks[classId] = true;
             newUnlock = classId;
+            if (CLASS_ACHIEVEMENT[classId]) unlockAchievement(CLASS_ACHIEVEMENT[classId]);
           }
         }
         if (newUnlock) {
@@ -198,7 +205,7 @@ export class GameScene extends Phaser.Scene {
 
     // Velocidade > 1×: algumas ações são "extras" e os inimigos não reagem a elas.
     if (s.player.consumeFreeAction()) {
-      s.messageLog.add('» Ação extra! Os processos inimigos não reagiram.');
+      s.messageLog.add(tr`» Ação extra! Os processos inimigos não reagiram.`);
     } else {
       this.processEnemyAI();
       if (!s.player.isAlive) {
@@ -221,6 +228,7 @@ export class GameScene extends Phaser.Scene {
     // A câmera não é mais recentralizada aqui: ela segue o sprite do jogador (startFollow).
     // Sincroniza o HUD no FIM do turno, depois do dano inimigo, sangramento e regeneração.
     this.syncRegistry();
+    this.checkProgressAchievements();
   }
 
   /** Armadilhas ocultas próximas podem ser detectadas (chance maior com Blindagem de Trilha). */
@@ -235,7 +243,7 @@ export class GameScene extends Phaser.Scene {
         if (Math.random() >= chance) continue;
         map.setTile(x, y, TileType.TRAP_REVEALED);
         this.renderSystem.markDirty(x, y);
-        messageLog.add('Armadilha de dados detectada por perto.');
+        messageLog.add(tr`Armadilha de dados detectada por perto.`);
       }
     }
   }
@@ -247,10 +255,10 @@ export class GameScene extends Phaser.Scene {
     this.state.bossSeen = true;
     if (announce) {
       sound.play('boss_appear');
-      this.state.messageLog.add('*** ROOTKIT À VISTA ***');
+      this.state.messageLog.add(tr`*** ROOTKIT À VISTA ***`);
       showToast(this, {
-        title: 'ROOTKIT À VISTA',
-        detail: `Chefe detectado no /system/${this.state.player.floor}`,
+        title: tr`ROOTKIT À VISTA`,
+        detail: tr`Chefe detectado no /system/${this.state.player.floor}`,
         color: COLORS.error,
       });
     }
@@ -262,7 +270,7 @@ export class GameScene extends Phaser.Scene {
     sound.play('player_death');
     this.renderSystem.spawnParticles(this.state.player.x, this.state.player.y, 0xff4444, 12);
     this.renderSystem.spawnFx(this.state.player.x, this.state.player.y, 'fx_explosion', 64, 500);
-    this.state.messageLog.add('*** SISTEMA FALHOU ***');
+    this.state.messageLog.add(tr`*** SISTEMA FALHOU ***`);
     trackEvent('player_death', { floor: this.state.player.floor, level: this.state.player.level, kills: this.state.kills });
     this.syncRegistry();
     this.renderSystem.syncEntitySprites();
@@ -299,11 +307,13 @@ export class GameScene extends Phaser.Scene {
     melee: (enemy) => this.combatSystem.meleeAttack(enemy, this.state.player),
     ranged: (enemy) => this.combatSystem.rangedAttack(enemy, this.state.player),
     arm: (enemy) => {
-      this.state.messageLog.add(`${enemy.name} está criptografando tudo! Vai EXPLODIR no próximo turno.`);
+      this.state.messageLog.add(tr`${enemy.name} está criptografando tudo! Vai EXPLODIR no próximo turno.`);
       sound.play('boss_appear');
     },
     explode: (enemy) => {
       const player = this.state.player;
+      // Explodiu sozinho: não conta como "desarmado" para a conquista.
+      enemy.armed = false;
       this.combatSystem.suicideExplosion(enemy, player);
       if (player.isAlive && !enemy.isAlive) this.handleEnemyDeath(enemy);
     },
@@ -317,14 +327,48 @@ export class GameScene extends Phaser.Scene {
     this.enemyAI.runTurn(map, player, enemies, chests, this.enemyHandlers);
   }
 
+  /** Abre o menu de pausa (tecla de pausa, Start do controle ou janela perdeu o foco). */
+  openPauseMenu() {
+    if (!this.scene.isActive()) return;
+    this.scene.pause();
+    this.scene.pause('HUD');
+    this.scene.launch('Pause');
+  }
+
+  /** Demo: depois do último andar da demo mostra a tela de fim. */
+  showDemoEnd() {
+    this.scene.pause();
+    this.scene.pause('HUD');
+    this.scene.launch('DemoEnd');
+  }
+
+  private trackKillAchievements(enemy: Enemy) {
+    unlockAchievement('ACH_FIRST_KILL');
+    if (addStat('kills') >= 500) unlockAchievement('ACH_KILLS_500');
+    if (enemy.isElite && addStat('elites') >= 10) unlockAchievement('ACH_ELITES_10');
+    if (enemy.textureKey === 'enemy_boss') unlockAchievement('ACH_FIRST_BOSS');
+    if (enemy.textureKey === 'enemy_miniboss') unlockAchievement('ACH_MINIBOSS');
+    if (enemy.behavior === 'suicide' && enemy.armed) unlockAchievement('ACH_DEFUSE');
+  }
+
+  /** Conquistas que dependem do estado do jogador (nível, velocidade, andar). */
+  private checkProgressAchievements() {
+    const p = this.state.player;
+    if (!p) return;
+    if (p.level >= 15) unlockAchievement('ACH_LEVEL_15');
+    if (p.moveSpeed >= 1.6 - 1e-6) unlockAchievement('ACH_OVERCLOCK');
+    for (const [floor, id] of FLOOR_ACHIEVEMENTS) if (p.floor >= floor) unlockAchievement(id);
+  }
+
   private handleEnemyDeath(enemy: Enemy) {
     this.state.kills++;
+    this.trackKillAchievements(enemy);
     if (enemy.isElite) this.state.eliteKills++;
     const color = enemy.textureKey === 'enemy_boss' ? 0xffd700 : 0xff4444;
     this.renderSystem.spawnParticles(enemy.x, enemy.y, color, 8);
     this.renderSystem.spawnFx(enemy.x, enemy.y, 'fx_explosion', enemy.textureKey === 'enemy_boss' ? 64 : 48, 400);
     sound.play('enemy_death');
-    this.state.messageLog.add(`${enemy.name} foi neutralizado.`);
+    this.state.messageLog.add(tr`${enemy.name} foi neutralizado.`);
 
     if (enemy.behavior === 'splitter') {
       this.floorGenerator.spawnFragments(enemy.x, enemy.y);
@@ -335,10 +379,10 @@ export class GameScene extends Phaser.Scene {
       this.state.bossKilled = true;
       this.state.map.setTile(enemy.x, enemy.y, TileType.STAIRS_DOWN);
       this.renderSystem.markDirty(enemy.x, enemy.y);
-      this.state.messageLog.add('*** ACESSO AO PRÓXIMO DIRETÓRIO LIBERADO ***');
+      this.state.messageLog.add(tr`*** ACESSO AO PRÓXIMO DIRETÓRIO LIBERADO ***`);
       showToast(this, {
-        title: 'ACESSO LIBERADO',
-        detail: 'A escada surgiu onde o rootkit caiu',
+        title: tr`ACESSO LIBERADO`,
+        detail: tr`A escada surgiu onde o rootkit caiu`,
         color: COLORS.accent,
       });
       trackEvent('boss_kill', { floor: this.state.player.floor, level: this.state.player.level });
@@ -348,17 +392,17 @@ export class GameScene extends Phaser.Scene {
     if (enemy.textureKey === 'enemy_miniboss' && this.state.minibossRoomIdx !== -1) {
       this.state.chests.set(`${enemy.x},${enemy.y}`, false);
       this.renderSystem.markDirty(enemy.x, enemy.y);
-      this.state.messageLog.add('Um baú de tesouro aparece!');
+      this.state.messageLog.add(tr`Um baú de tesouro aparece!`);
     }
 
     const leveled = this.state.player.addXp(enemy.xpValue);
     if (leveled) {
       sound.play('level_up');
       this.renderSystem.spawnFx(this.state.player.x, this.state.player.y, 'fx_levelup', 48, 600);
-      this.state.messageLog.add(`*** SISTEMA ATUALIZADO para v${this.state.player.level} ***`);
+      this.state.messageLog.add(tr`*** SISTEMA ATUALIZADO para v${this.state.player.level} ***`);
       showToast(this, {
-        title: `NÍVEL ${this.state.player.level}`,
-        detail: 'Recompensa por subir de nível',
+        title: tr`NÍVEL ${this.state.player.level}`,
+        detail: tr`Recompensa por subir de nível`,
         color: COLORS.warning,
       });
       trackEvent('level_up', { new_level: this.state.player.level, floor: this.state.player.floor, kills: this.state.kills });
@@ -480,29 +524,29 @@ export class GameScene extends Phaser.Scene {
 
     if (this.state.player.floor > 1) {
       sound.play('stairs_down');
-      this.state.messageLog.add(`--- /system/dir_${this.state.player.floor} ---`);
+      this.state.messageLog.add(tr`--- /system/dir_${this.state.player.floor} ---`);
       const isBossFloor = this.state.bossRoomIdx !== -1;
       if (isBossFloor) {
         sound.play('boss_appear');
-        this.state.messageLog.add('*** ALERTA: ROOTKIT DETECTADO ***');
+        this.state.messageLog.add(tr`*** ALERTA: ROOTKIT DETECTADO ***`);
         bgm.play('boss');
       }
       showToast(this, {
-        title: `ANDAR ${this.state.player.floor}`,
-        detail: isBossFloor ? 'ROOTKIT DETECTADO' : 'Novo diretório carregado',
+        title: tr`ANDAR ${this.state.player.floor}`,
+        detail: isBossFloor ? tr`ROOTKIT DETECTADO` : tr`Novo diretório carregado`,
         color: isBossFloor ? COLORS.error : COLORS.subtitle,
       });
       trackEvent('floor_reach', { floor: this.state.player.floor, level: this.state.player.level });
     } else {
-      this.state.messageLog.add(`SYSTEM PURGE v${version} — Kernel inicializado.`);
+      this.state.messageLog.add(tr`SYSTEM KNIGHTS v${version} — Kernel inicializado.`);
     }
 
     saveRun(this.state);
     if (this.state.player.floor % 5 === 0) {
       saveCheckpoint(this.state);
       showToast(this, {
-        title: `CHECKPOINT ${this.state.player.floor}`,
-        detail: 'Progresso salvo neste diretório',
+        title: tr`CHECKPOINT ${this.state.player.floor}`,
+        detail: tr`Progresso salvo neste diretório`,
         color: COLORS.accent,
       });
     }
@@ -510,6 +554,12 @@ export class GameScene extends Phaser.Scene {
     // Ao descer a escada o HUD precisa refletir o novo andar imediatamente.
     this.syncStaticRegistry();
     this.syncRegistry();
+    this.checkProgressAchievements();
+    const className = getClassById(this.state.classId)?.name ?? this.state.classId;
+    setPresence(`Andar ${this.state.player.floor} · ${className}`, '#InRun', {
+      floor: String(this.state.player.floor),
+      playerclass: className,
+    });
     this.isAnimating = false;
   }
 

@@ -6,6 +6,7 @@ import { GameMap } from '../world/GameMap';
 import type { Enemy } from '../entities/Enemy';
 import { TileType } from '../data/tiles';
 import { MAP_W, MAP_H } from '../constants';
+import { storage } from '../platform/storage';
 
 const STORAGE_KEY = 'systempurge_run';
 const CHECKPOINT_KEY = 'systempurge_checkpoint';
@@ -127,7 +128,7 @@ function buildRunData(state: GameState): RunSaveData {
 
 export function saveRun(state: GameState): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(buildRunData(state)));
+    storage.setItem(STORAGE_KEY, JSON.stringify(buildRunData(state)));
   } catch {
     // localStorage full ou indisponível; run segue sem save
   }
@@ -135,14 +136,14 @@ export function saveRun(state: GameState): void {
 
 export function saveCheckpoint(state: GameState): void {
   try {
-    localStorage.setItem(CHECKPOINT_KEY, JSON.stringify(buildRunData(state)));
+    storage.setItem(CHECKPOINT_KEY, JSON.stringify(buildRunData(state)));
   } catch {
   }
 }
 
 export function loadCheckpoint(): RunSaveData | null {
   try {
-    const raw = localStorage.getItem(CHECKPOINT_KEY);
+    const raw = storage.getItem(CHECKPOINT_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw) as RunSaveData;
     if (typeof data.version !== 'string') return null;
@@ -154,7 +155,7 @@ export function loadCheckpoint(): RunSaveData | null {
 
 export function hasCheckpoint(): boolean {
   try {
-    return localStorage.getItem(CHECKPOINT_KEY) !== null;
+    return storage.getItem(CHECKPOINT_KEY) !== null;
   } catch {
     return false;
   }
@@ -162,7 +163,7 @@ export function hasCheckpoint(): boolean {
 
 export function deleteCheckpoint(): void {
   try {
-    localStorage.removeItem(CHECKPOINT_KEY);
+    storage.removeItem(CHECKPOINT_KEY);
   } catch {
   }
 }
@@ -171,7 +172,7 @@ export function restoreCheckpoint(): boolean {
   const data = loadCheckpoint();
   if (!data) return false;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    storage.setItem(STORAGE_KEY, JSON.stringify(data));
     return true;
   } catch {
     return false;
@@ -180,7 +181,7 @@ export function restoreCheckpoint(): boolean {
 
 export function loadRunSave(): RunSaveData | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw) as RunSaveData;
     if (typeof data.version !== 'string') return null;
@@ -192,7 +193,7 @@ export function loadRunSave(): RunSaveData | null {
 
 export function hasRunSave(): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEY) !== null;
+    return storage.getItem(STORAGE_KEY) !== null;
   } catch {
     return false;
   }
@@ -200,7 +201,7 @@ export function hasRunSave(): boolean {
 
 export function deleteRunSave(): void {
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    storage.removeItem(STORAGE_KEY);
   } catch {
     // ignore
   }

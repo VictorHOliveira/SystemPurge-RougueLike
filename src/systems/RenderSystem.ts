@@ -5,6 +5,7 @@ import { cameraLerp, loadMotionSettings } from '../utils/motionSave';
 import { TileType } from '../data/tiles';
 import { FONT } from '../theme';
 import { ATLAS_KEY, addImage, hasTex, inAtlas, setTex } from '../assets';
+import { tr } from '../i18n';
 
 const ARMED_TINT = 0xff3333;
 /** Cor e ritmo das auras que destacam inimigos especiais. */
@@ -167,7 +168,7 @@ export class RenderSystem {
         this.bossAuras.set(e.id, aura);
       }
       if (e.textureKey === 'enemy_boss') {
-        const label = this.scene.add.text(0, 0, 'BOSS', {
+        const label = this.scene.add.text(0, 0, tr`BOSS`, {
           fontFamily: FONT,
           fontSize: '10px',
           color: '#ff4444',

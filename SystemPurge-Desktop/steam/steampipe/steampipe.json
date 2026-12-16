@@ -1,0 +1,16 @@
+{
+  "_comment": "Preencha com os IDs do Steamworks (App Admin > SteamPipe > Depots). Depois rode: node steam/scripts/make-vdf.mjs",
+  "full": {
+    "appId": 0,
+    "windowsDepotId": 0,
+    "linuxDepotId": 0,
+    "releaseDir": "release"
+  },
+  "demo": {
+    "appId": 0,
+    "windowsDepotId": 0,
+    "linuxDepotId": 0,
+    "releaseDir": "release-demo"
+  },
+  "setLiveBranch": ""
+}

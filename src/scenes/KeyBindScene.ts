@@ -7,6 +7,7 @@ import {
   Bindings,
 } from '../data/keybindings';
 import { FONT, COLORS, FONT_SIZES } from '../theme';
+import { tr } from '../i18n';
 
 export class KeyBindScene extends Phaser.Scene {
   private bindings!: Bindings;
@@ -42,7 +43,7 @@ export class KeyBindScene extends Phaser.Scene {
     panel.lineStyle(2, 0x2a4a3a);
     panel.strokeRoundedRect(120, 30, 784, 420, 6);
 
-    this.add.text(512, 55, 'CONTROLES', {
+    this.add.text(512, 55, tr`CONTROLES`, {
       fontFamily: FONT,
       fontSize: '24px',
       color: '#44aaff',
@@ -97,7 +98,7 @@ export class KeyBindScene extends Phaser.Scene {
       this.actionTexts.push(label, keyT, spacer, row);
     });
 
-    this.resetText = this.add.text(512, 410, '[ Restaurar Padr\u00f5es ]', {
+    this.resetText = this.add.text(512, 410, tr`[ Restaurar Padrões ]`, {
       fontFamily: FONT,
       fontSize: '14px',
       color: COLORS.abilityCd,
@@ -130,7 +131,7 @@ export class KeyBindScene extends Phaser.Scene {
       const action = GAME_ACTIONS[this.rebindIndex];
       const conflict = this.findConflict(action, keyName);
       if (conflict) {
-        this.showReady(`"${displayKey(keyName)}" j\u00e1 usada em: ${actionLabel(conflict)}`);
+        this.showReady(tr`"${displayKey(keyName)}" j\u00e1 usada em: ${actionLabel(conflict)}`);
         return;
       }
 
@@ -193,7 +194,7 @@ export class KeyBindScene extends Phaser.Scene {
   private startRebind(idx: number) {
     this.rebindIndex = idx;
     this.highlightSelectedRow();
-    this.showReady('Pressione a tecla desejada...');
+    this.showReady(tr`Pressione a tecla desejada...`);
   }
 
   private cancelRebind() {

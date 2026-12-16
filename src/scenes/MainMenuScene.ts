@@ -6,6 +6,11 @@ import { FONT, COLORS, FONT_SIZES } from '../theme';
 import { loadMeta, saveMeta, defaultMeta } from '../utils/metaSave';
 import { hasRunSave, deleteRunSave, deleteCheckpoint } from '../utils/runSave';
 import { bgm } from '../audio/BGMPlayer';
+import { getDesktop, isDesktop } from '../desktop';
+import { bindHint, hint } from '../input/glyphs';
+import { setPresence } from '../systems/Achievements';
+import { IS_DEMO } from '../edition';
+import { tr } from '../i18n';
 
 export class MainMenuScene extends Phaser.Scene {
   private selectedIndex = 0;
@@ -42,17 +47,17 @@ export class MainMenuScene extends Phaser.Scene {
 
   private playBootSequence() {
     const lines = [
-      { text: 'SISTEMA DE INICIALIZAÇÃO v0.1', color: COLORS.subtitle },
-      { text: 'Verificando integridade do kernel... OK', color: COLORS.muted },
-      { text: 'Carregando módulos do sistema:', color: COLORS.muted },
-      { text: '  modulos/crypt/crc32.sys        [OK]', color: COLORS.bootText },
-      { text: '  modulos/net/tcpip.sys          [OK]', color: COLORS.bootText },
-      { text: '  modulos/fs/vfat.sys            [OK]', color: COLORS.bootText },
-      { text: '  modulos/sec/firewall.sys       [OK]', color: COLORS.bootText },
-      { text: 'Drivers de hardware... OK', color: COLORS.muted },
-      { text: 'Memória: 1024 KB OK', color: COLORS.muted },
+      { text: tr`SISTEMA DE INICIALIZAÇÃO v0.1`, color: COLORS.subtitle },
+      { text: tr`Verificando integridade do kernel... OK`, color: COLORS.muted },
+      { text: tr`Carregando módulos do sistema:`, color: COLORS.muted },
+      { text: tr`  modulos/crypt/crc32.sys        [OK]`, color: COLORS.bootText },
+      { text: tr`  modulos/net/tcpip.sys          [OK]`, color: COLORS.bootText },
+      { text: tr`  modulos/fs/vfat.sys            [OK]`, color: COLORS.bootText },
+      { text: tr`  modulos/sec/firewall.sys       [OK]`, color: COLORS.bootText },
+      { text: tr`Drivers de hardware... OK`, color: COLORS.muted },
+      { text: tr`Memória: 1024 KB OK`, color: COLORS.muted },
       { text: '', color: COLORS.muted },
-      { text: 'SISTEMA PRONTO.', color: COLORS.accent },
+      { text: tr`SISTEMA PRONTO.`, color: COLORS.accent },
       { text: '', color: COLORS.muted },
     ];
 
@@ -87,14 +92,21 @@ export class MainMenuScene extends Phaser.Scene {
 
   private showMainMenu() {
     bgm.play('menu');
-    this.add.text(512, 90, 'SYSTEM PURGE', {
+    this.add.text(512, 88, tr`SYSTEM KNIGHTS`, {
       fontFamily: FONT,
       fontSize: '52px',
       color: COLORS.accent,
       fontStyle: 'bold',
     }).setOrigin(0.5).setShadow(0, 0, COLORS.accent, 20, false, true);
 
-    this.add.text(512, 140, `v${version}  —  Roguelike de Limpeza de Sistema`, {
+    this.add.text(512, 128, tr`THE DUNGEON PROTOCOL`, {
+      fontFamily: FONT,
+      fontSize: '16px',
+      color: COLORS.gold,
+      fontStyle: 'bold',
+    }).setOrigin(0.5).setShadow(0, 0, COLORS.gold, 8, false, true);
+
+    this.add.text(512, 151, tr`v${version}  —  Roguelike de Limpeza de Sistema` + (IS_DEMO ? '  —  DEMO' : ''), {
       fontFamily: FONT,
       fontSize: '12px',
       color: COLORS.subtitle,
@@ -104,37 +116,44 @@ export class MainMenuScene extends Phaser.Scene {
     div.lineStyle(1, 0x2a4a3a);
     div.lineBetween(256, 165, 768, 165);
 
+    setPresence('No menu principal', '#InMenu');
     const hasSave = hasRunSave();
     let btnY = 220;
 
     if (hasSave) {
-      this.addButton(512, btnY, '[ Continuar ]', COLORS.accent, () => this.continueGame());
+      this.addButton(512, btnY, tr`[ Continuar ]`, COLORS.accent, () => this.continueGame());
       btnY += 45;
     }
 
-    this.addButton(512, btnY, '[ INICIAR ]', COLORS.accent, () => this.startGame());
+    this.addButton(512, btnY, tr`[ INICIAR ]`, COLORS.accent, () => this.startGame());
     btnY += 45;
-    this.addButton(512, btnY, '[ LOJA ]', COLORS.gold, () => this.openShop());
+    this.addButton(512, btnY, tr`[ LOJA ]`, COLORS.gold, () => this.openShop());
     btnY += 45;
-    this.addButton(512, btnY, '[ COMPÊNDIO ]', COLORS.subtitle, () => this.openCompendium());
+    this.addButton(512, btnY, tr`[ COMPÊNDIO ]`, COLORS.subtitle, () => this.openCompendium());
     btnY += 45;
-    this.addButton(512, btnY, '[ CONFIGURAÇÕES ]', COLORS.menuAccent, () => this.openConfig());
+    this.addButton(512, btnY, tr`[ CONFIGURAÇÕES ]`, COLORS.menuAccent, () => this.openConfig());
     btnY += 45;
-    this.addButton(512, btnY, '[ SOBRE ]', COLORS.subtitle, () => this.showAbout());
+    this.addButton(512, btnY, tr`[ SOBRE ]`, COLORS.subtitle, () => this.showAbout());
     btnY += 45;
+    // Só na versão de desktop: no navegador basta fechar a aba.
+    const desktop = getDesktop();
+    if (desktop) {
+      this.addButton(512, btnY, tr`[ SAIR ]`, COLORS.error, () => desktop.quit());
+      btnY += 45;
+    }
 
     const meta = loadMeta();
-    this.bitsText = this.add.text(512, btnY + 5, `Bits: ${meta.bits}`, {
+    this.bitsText = this.add.text(512, btnY + 5, tr`Bits: ${meta.bits}`, {
       fontFamily: FONT,
       fontSize: '14px',
       color: COLORS.accent,
     }).setOrigin(0.5);
 
-    this.add.text(512, btnY + 35, 'SETAS para navegar | ENTER para selecionar', {
+    bindHint(this, this.add.text(512, btnY + 35, '', {
       fontFamily: FONT,
       fontSize: '11px',
       color: COLORS.dimText,
-    }).setOrigin(0.5);
+    }).setOrigin(0.5), () => hint([['nav', tr`para navegar`], ['confirm', tr`para selecionar`]]));
 
     this.highlight(0);
     sound.resumeContext();
@@ -164,6 +183,7 @@ export class MainMenuScene extends Phaser.Scene {
         return;
       }
       if (e.key === 'Escape') { this.hideSubmenu(); return; }
+      if (isDesktop()) return;
       if (e.key === 'Enter') {
         this.executeCheat(this.cheatBuffer);
         this.cheatBuffer = '';
@@ -230,7 +250,7 @@ export class MainMenuScene extends Phaser.Scene {
     panel.strokeRoundedRect(270, 130, 484, 430, 6);
     g.add(panel);
 
-    const title = this.add.text(512, 170, 'SOBRE', {
+    const title = this.add.text(512, 170, tr`SOBRE`, {
       fontFamily: FONT,
       fontSize: '22px',
       color: COLORS.gold,
@@ -244,16 +264,17 @@ export class MainMenuScene extends Phaser.Scene {
     g.add(d);
 
     const info = [
-      `System Purge v${version}`,
+      tr`System Knights v${version}`,
       '',
-      'Um roguelike de terminal onde você',
-      'elimina ameaças do sistema operacional',
-      'e purga o kernel de rootkits.',
+      tr`Um roguelike de terminal onde você`,
+      tr`elimina ameaças do sistema operacional`,
+      tr`e purga o kernel de rootkits.`,
       '',
-      'Tecnologias: Phaser 3 + rot-js + TypeScript',
+      tr`Tecnologias: Phaser 3 + rot-js + TypeScript`,
       '',
-      'Victor Oliveira',
-      'Participação especial de Helena Oliveira',
+      tr`Victor Oliveira`,
+      tr`Participação especial de Helena Oliveira`,
+      tr`Licenças de terceiros: THIRD_PARTY_NOTICES.txt`,
     ];
     info.forEach((line, i) => {
       const t = this.add.text(512, 220 + i * 20, line, {
@@ -271,15 +292,15 @@ export class MainMenuScene extends Phaser.Scene {
     g.add(rd);
     this.submenuDynamic.push(rd);
 
-    const eh = this.add.text(512, 450, 'ESC para voltar', {
+    const eh = bindHint(this, this.add.text(512, 450, '', {
       fontFamily: FONT,
       fontSize: '12px',
       color: COLORS.dimText,
-    }).setOrigin(0.5);
+    }).setOrigin(0.5), () => hint([['back', tr`para voltar`]]));
     g.add(eh);
     this.submenuDynamic.push(eh);
 
-    const rb = this.add.text(512, 475, '[ RESETAR DADOS ]', {
+    const rb = this.add.text(512, 475, tr`[ RESETAR DADOS ]`, {
       fontFamily: FONT,
       fontSize: '12px',
       color: COLORS.error,
@@ -289,7 +310,10 @@ export class MainMenuScene extends Phaser.Scene {
     g.add(rb);
     this.submenuDynamic.push(rb);
 
-    const cheatTitle = this.add.text(512, 498, '\u203a CHEAT CODES', {
+    // Na versão de desktop (Steam) os cheats ficam desligados: eles anulariam as conquistas.
+    if (isDesktop()) return;
+
+    const cheatTitle = this.add.text(512, 498, tr`› CHEAT CODES`, {
       fontFamily: FONT,
       fontSize: '12px',
       color: COLORS.lightText,
@@ -337,8 +361,8 @@ export class MainMenuScene extends Phaser.Scene {
       meta.bits += 50000;
       saveMeta(meta);
       cf.setColor(COLORS.gold);
-      cf.setText('50000 Bits adicionados!');
-      if (this.bitsText) this.bitsText.setText(`Bits: ${meta.bits}`);
+      cf.setText(tr`50000 Bits adicionados!`);
+      if (this.bitsText) this.bitsText.setText(tr`Bits: ${meta.bits}`);
     } else {
       const match = input.trim().match(/^floor\s+(\d+)$/i);
       if (match) {
@@ -348,14 +372,14 @@ export class MainMenuScene extends Phaser.Scene {
           meta.startFloor = floor;
           saveMeta(meta);
           cf.setColor(COLORS.gold);
-          cf.setText(`Pr\u00f3ximo jogo come\u00e7ar\u00e1 no andar ${floor}!`);
+          cf.setText(tr`Pr\u00f3ximo jogo come\u00e7ar\u00e1 no andar ${floor}!`);
         } else {
           cf.setColor(COLORS.error);
-          cf.setText('Use floor 2 a 100.');
+          cf.setText(tr`Use floor 2 a 100.`);
         }
       } else {
         cf.setColor(COLORS.error);
-        cf.setText('\u2717 Comando inv\u00e1lido');
+        cf.setText(tr`✗ Comando inválido`);
       }
     }
   }
@@ -381,7 +405,7 @@ export class MainMenuScene extends Phaser.Scene {
     g.add(rd);
     this.submenuDynamic.push(rd);
 
-    const w = this.add.text(512, 448, '\u26a0 Todo progresso salvo sera perdido!\nEsta acao nao pode ser desfeita.', {
+    const w = this.add.text(512, 448, tr`⚠ Todo progresso salvo sera perdido!\nEsta acao nao pode ser desfeita.`, {
       fontFamily: FONT,
       fontSize: '12px',
       color: COLORS.warning,
@@ -390,7 +414,7 @@ export class MainMenuScene extends Phaser.Scene {
     g.add(w);
     this.submenuDynamic.push(w);
 
-    const cb = this.add.text(440, 478, '[ CONFIRMAR ]', {
+    const cb = this.add.text(440, 478, tr`[ CONFIRMAR ]`, {
       fontFamily: FONT,
       fontSize: '13px',
       color: COLORS.error,
@@ -400,7 +424,7 @@ export class MainMenuScene extends Phaser.Scene {
     g.add(cb);
     this.submenuDynamic.push(cb);
 
-    const cc = this.add.text(584, 478, '[ CANCELAR ]', {
+    const cc = this.add.text(584, 478, tr`[ CANCELAR ]`, {
       fontFamily: FONT,
       fontSize: '13px',
       color: COLORS.muted,
@@ -410,11 +434,11 @@ export class MainMenuScene extends Phaser.Scene {
     g.add(cc);
     this.submenuDynamic.push(cc);
 
-    const eh = this.add.text(512, 502, 'ESC para cancelar', {
+    const eh = bindHint(this, this.add.text(512, 502, '', {
       fontFamily: FONT,
       fontSize: '11px',
       color: COLORS.dimText,
-    }).setOrigin(0.5);
+    }).setOrigin(0.5), () => hint([['back', tr`para cancelar`]]));
     g.add(eh);
     this.submenuDynamic.push(eh);
 
@@ -434,15 +458,15 @@ export class MainMenuScene extends Phaser.Scene {
     g.add(rd);
     this.submenuDynamic.push(rd);
 
-    const eh = this.add.text(512, 450, 'ESC para voltar', {
+    const eh = bindHint(this, this.add.text(512, 450, '', {
       fontFamily: FONT,
       fontSize: '12px',
       color: COLORS.dimText,
-    }).setOrigin(0.5);
+    }).setOrigin(0.5), () => hint([['back', tr`para voltar`]]));
     g.add(eh);
     this.submenuDynamic.push(eh);
 
-    const rb = this.add.text(512, 475, '[ RESETAR DADOS ]', {
+    const rb = this.add.text(512, 475, tr`[ RESETAR DADOS ]`, {
       fontFamily: FONT,
       fontSize: '12px',
       color: COLORS.error,

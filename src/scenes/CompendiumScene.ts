@@ -6,16 +6,18 @@ import { ALL_UPGRADES } from '../data/upgrades';
 import { ALL_ITEMS } from '../data/items';
 import { FONT, COLORS } from '../theme';
 import { version } from '../../package.json';
+import { bindHint, hint } from '../input/glyphs';
+import { tr } from '../i18n';
 
 const BEHAVIOR_LABEL: Record<string, string> = {
-  melee: 'Corpo a Corpo',
-  ranged: 'À Distância',
-  suicide: 'Suicida',
-  splitter: 'Divisor',
+  melee: tr`Corpo a Corpo`,
+  ranged: tr`À Distância`,
+  suicide: tr`Suicida`,
+  splitter: tr`Divisor`,
 };
 
 const TAB_COUNT = 5;
-const TAB_NAMES = ['INIMIGOS', 'HABILIDADES', 'MELHORIAS', 'CLASSES', 'ITENS'];
+const TAB_NAMES = [tr`INIMIGOS`, tr`HABILIDADES`, tr`MELHORIAS`, tr`CLASSES`, tr`ITENS`];
 const TAB_X = [300, 400, 500, 600, 700];
 const CONTENT_X = 220;
 const CONTENT_Y = 146;
@@ -24,10 +26,10 @@ const POOL_SIZE = 30;
 const SEP = '  ';
 
 const CLASS_UPGRADE_NAMES: Record<string, string[]> = {
-  limpador: ['Lâmina Energizada', 'Golpe Duplo'],
-  ping_sniper: ['Mira a Laser', 'Recarga Rápida'],
-  muralha: ['Escudo Reativo', 'Campo Pressurizado'],
-  daemon: ['Script Compactado', 'Dados Corrompidos', 'Estouro em Cascata'],
+  limpador: [tr`Lâmina Energizada`, tr`Golpe Duplo`],
+  ping_sniper: [tr`Mira a Laser`, tr`Recarga Rápida`],
+  muralha: [tr`Escudo Reativo`, tr`Campo Pressurizado`],
+  daemon: [tr`Script Compactado`, tr`Dados Corrompidos`, tr`Estouro em Cascata`],
 };
 
 interface ColDef {
@@ -38,32 +40,32 @@ interface ColDef {
 
 const COLS: ColDef[][] = [
   [ // INIMIGOS
-    { label: 'Nome', w: 22, align: 'l' },
+    { label: tr`Nome`, w: 22, align: 'l' },
     { label: 'HP', w: 4, align: 'r' },
-    { label: 'ATQ', w: 4, align: 'r' },
-    { label: 'DEF', w: 4, align: 'r' },
-    { label: 'Tipo', w: 14, align: 'l' },
-    { label: 'Andar', w: 6, align: 'r' },
+    { label: tr`ATQ`, w: 4, align: 'r' },
+    { label: tr`DEF`, w: 4, align: 'r' },
+    { label: tr`Tipo`, w: 14, align: 'l' },
+    { label: tr`Andar`, w: 6, align: 'r' },
   ],
   [ // HABILIDADES
     { label: '', w: 4, align: 'l' },
-    { label: 'Nome', w: 22, align: 'l' },
+    { label: tr`Nome`, w: 22, align: 'l' },
     { label: 'CD', w: 4, align: 'r' },
-    { label: 'Descrição', w: 40, align: 'l' },
-    { label: 'Custo', w: 8, align: 'r' },
+    { label: tr`Descrição`, w: 40, align: 'l' },
+    { label: tr`Custo`, w: 8, align: 'r' },
   ],
   [ // MELHORIAS
-    { label: 'Nome', w: 24, align: 'l' },
-    { label: 'Descrição', w: 46, align: 'l' },
-    { label: 'Tipo', w: 10, align: 'l' },
+    { label: tr`Nome`, w: 24, align: 'l' },
+    { label: tr`Descrição`, w: 46, align: 'l' },
+    { label: tr`Tipo`, w: 10, align: 'l' },
   ],
   [ // CLASSES
-    { label: 'Atributo', w: 22, align: 'l' },
-    { label: 'Valor', w: 56, align: 'l' },
+    { label: tr`Atributo`, w: 22, align: 'l' },
+    { label: tr`Valor`, w: 56, align: 'l' },
   ],
   [ // ITENS
-    { label: 'Nome', w: 22, align: 'l' },
-    { label: 'Descrição', w: 58, align: 'l' },
+    { label: tr`Nome`, w: 22, align: 'l' },
+    { label: tr`Descrição`, w: 58, align: 'l' },
   ],
 ];
 
@@ -144,7 +146,7 @@ export class CompendiumScene extends Phaser.Scene {
     panel.lineStyle(2, 0x2a4a3a);
     panel.strokeRoundedRect(192, 60, 640, 520, 6);
 
-    this.add.text(512, 85, 'COMP\u00caNDIO', {
+    this.add.text(512, 85, tr`COMPÊNDIO`, {
       fontFamily: FONT,
       fontSize: '18px',
       color: COLORS.gold,
@@ -175,11 +177,11 @@ export class CompendiumScene extends Phaser.Scene {
       this.rowTexts.push(r);
     }
 
-    this.add.text(512, 562, '\u2190 \u2192 Aba  |  \u2191 \u2198 Rolar  |  ESC Voltar', {
+    bindHint(this, this.add.text(512, 562, '', {
       fontFamily: FONT,
       fontSize: '11px',
       color: COLORS.dimText,
-    }).setOrigin(0.5);
+    }).setOrigin(0.5), () => hint([['tabs', tr`Aba`], ['scroll', tr`Rolar`], ['back', tr`Voltar`]]));
 
     this.add.text(814, 85, `v${version}`, {
       fontFamily: FONT,
@@ -279,15 +281,15 @@ export class CompendiumScene extends Phaser.Scene {
     lines.push(sepRow(cols)); acc.push(null);
     for (const e of ENEMY_TEMPLATES) {
       let bh = BEHAVIOR_LABEL[e.behavior] ?? e.behavior;
-      if ((e.speed ?? 1) > 1) bh = `${bh.split(' ')[0]} (rápido)`;
-      else if ((e.speed ?? 1) < 1) bh = `${bh.split(' ')[0]} (lento)`;
+      if ((e.speed ?? 1) > 1) bh = tr`${bh.split(' ')[0]} (rápido)`;
+      else if ((e.speed ?? 1) < 1) bh = tr`${bh.split(' ')[0]} (lento)`;
       lines.push(fmtRow([e.name, `${e.hp}`, `${e.attack}`, `${e.defense}`, bh, `${e.minFloor}`], cols));
       acc.push({ prefixChars: col1EndPixel, prefixColor: COLORS.error });
     }
     lines.push(''); acc.push(null);
     const bosses = [BOSS_TEMPLATE, MINIBOSS_TEMPLATE, FRAGMENT_TEMPLATE];
     for (const e of bosses) {
-      const label = e === FRAGMENT_TEMPLATE ? '' : e === MINIBOSS_TEMPLATE ? ' (MiniChefe)' : ' (Chefe)';
+      const label = e === FRAGMENT_TEMPLATE ? '' : e === MINIBOSS_TEMPLATE ? tr` (MiniChefe)` : tr` (Chefe)`;
       const bh = BEHAVIOR_LABEL[e.behavior] ?? e.behavior;
       lines.push(fmtRow([e.name + label, `${e.hp}`, `${e.attack}`, `${e.defense}`, bh, `${e.minFloor}`], cols));
       acc.push({ prefixChars: col1EndPixel, prefixColor: COLORS.error });
@@ -311,7 +313,7 @@ export class CompendiumScene extends Phaser.Scene {
       });
       lines.push(''); acc.push(null);
     }
-    lines.push('  COMPR\xc1VEIS'); acc.push({ prefixChars: -1, prefixColor: COLORS.accent });
+    lines.push(tr`  COMPRÁVEIS`); acc.push({ prefixChars: -1, prefixColor: COLORS.accent });
     PURCHASABLE_ABILITIES.forEach(a => {
       lines.push(fmtRow(['[E]', a.name, `${a.cooldown}`, a.description, `${a.cost}B`], cols));
       acc.push(null);
@@ -328,15 +330,15 @@ export class CompendiumScene extends Phaser.Scene {
     lines.push(hdrRow(cols)); acc.push(null);
     lines.push(sepRow(cols)); acc.push(null);
     const categories: { label: string; filter: (u: typeof ALL_UPGRADES[0]) => boolean }[] = [
-      { label: '  STAT GERAIS', filter: u => u.category === 'stat' && !u.classId },
-      { label: '  PASSIVAS', filter: u => u.category === 'passive' && !u.classId },
+      { label: tr`  STAT GERAIS`, filter: u => u.category === 'stat' && !u.classId },
+      { label: tr`  PASSIVAS`, filter: u => u.category === 'passive' && !u.classId },
     ];
     for (const cat of categories) {
       const entries = ALL_UPGRADES.filter(cat.filter);
       if (entries.length === 0) continue;
       lines.push(cat.label); acc.push(null);
       for (const u of entries) {
-        const tag = u.unique ? '\u00danica' : u.maxLevel ? `Nv\u00a0${u.maxLevel}` : '';
+        const tag = u.unique ? tr`Única` : u.maxLevel ? tr`Nv\u00a0${u.maxLevel}` : '';
         lines.push(fmtRow([u.name, u.description, tag], cols));
         acc.push({ prefixChars: col1EndPixel, prefixColor: COLORS.statAtk });
       }
@@ -356,30 +358,30 @@ export class CompendiumScene extends Phaser.Scene {
       lines.push(fmtRow(['', c.name], cols));
       acc.push({ prefixChars: -1, prefixColor: COLORS.accent });
       lines.push(fmtRow(['HP', `${c.hp}`], cols)); acc.push(null);
-      lines.push(fmtRow(['ATQ', `${c.attack}`], cols)); acc.push(null);
-      lines.push(fmtRow(['DEF', `${c.defense}`], cols)); acc.push(null);
-      lines.push(fmtRow(['VEL', `${c.moveSpeed.toFixed(1)}\u00d7`], cols)); acc.push(null);
-      lines.push(fmtRow(['FOV', `${c.fov}`], cols)); acc.push(null);
-      const combatLabel = c.canMelee && c.canShoot ? 'Misto'
-        : c.canMelee ? 'Corpo a corpo' : '\u00c0 dist\u00e2ncia';
-      lines.push(fmtRow(['Tipo', combatLabel], cols)); acc.push(null);
+      lines.push(fmtRow([tr`ATQ`, `${c.attack}`], cols)); acc.push(null);
+      lines.push(fmtRow([tr`DEF`, `${c.defense}`], cols)); acc.push(null);
+      lines.push(fmtRow([tr`VEL`, tr`${c.moveSpeed.toFixed(1)}\u00d7`], cols)); acc.push(null);
+      lines.push(fmtRow([tr`FOV`, `${c.fov}`], cols)); acc.push(null);
+      const combatLabel = c.canMelee && c.canShoot ? tr`Misto`
+        : c.canMelee ? tr`Corpo a corpo` : tr`À distância`;
+      lines.push(fmtRow([tr`Tipo`, combatLabel], cols)); acc.push(null);
       const passiveParts: string[] = [];
       if (c.meleeBonus > 0 && c.canMelee) passiveParts.push(`Melee+${c.meleeBonus}`);
-      if (c.ignoreDefense) passiveParts.push('Ignora defesa');
-      if (c.projectilesPierce) passiveParts.push('Perfurante');
-      if (c.reflectPercent > 0) passiveParts.push(`Reflexo ${c.reflectPercent}%`);
-      if (c.pressureDamage > 0) passiveParts.push(`Press\u00e3o ${c.pressureDamage}/turno`);
-      if (c.meleeMultiplier < 1) passiveParts.push(`Melee ${c.meleeMultiplier * 100}%`);
+      if (c.ignoreDefense) passiveParts.push(tr`Ignora defesa`);
+      if (c.projectilesPierce) passiveParts.push(tr`Perfurante`);
+      if (c.reflectPercent > 0) passiveParts.push(tr`Reflexo ${c.reflectPercent}%`);
+      if (c.pressureDamage > 0) passiveParts.push(tr`Press\u00e3o ${c.pressureDamage}/turno`);
+      if (c.meleeMultiplier < 1) passiveParts.push(tr`Melee ${c.meleeMultiplier * 100}%`);
       if (passiveParts.length > 0) {
-        lines.push(fmtRow(['Passivas', passiveParts.join(' | ')], cols)); acc.push(null);
+        lines.push(fmtRow([tr`Passivas`, passiveParts.join(' | ')], cols)); acc.push(null);
       }
       c.abilities.forEach(a => {
-        lines.push(fmtRow([`[${a.name}]`, `${a.description}  (CD ${a.cooldown})`], cols));
+        lines.push(fmtRow([`[${a.name}]`, tr`${a.description}  (CD ${a.cooldown})`], cols));
         acc.push(null);
       });
       const upgrades = CLASS_UPGRADE_NAMES[c.id] ?? [];
       if (upgrades.length > 0) {
-        lines.push(fmtRow(['Melhorias', upgrades.join(', ')], cols)); acc.push(null);
+        lines.push(fmtRow([tr`Melhorias`, upgrades.join(', ')], cols)); acc.push(null);
       }
       lines.push(''); acc.push(null);
     }

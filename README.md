@@ -1,4 +1,6 @@
-# System Purge
+# System Knights: The Dungeon Protocol
+
+> Antes chamado **System Purge** (renomeado em dezembro de 2026 para evitar confusão com outros jogos de nome parecido).
 
 **Versão 0.5.0**
 
@@ -115,6 +117,31 @@ npm run atlas     # regenera o atlas de sprites
 | 1–6 | Itens |
 | Espaço | Aguardar turno |
 | ESC | Pausar / Menu |
+
+**Controle** (Xbox, PlayStation, Steam Deck): analógico esquerdo/D-pad move, analógico direito atira, A aguarda,
+X/Y/B usam habilidades, LB + A/B/X/Y/←/→ usa itens, Start pausa. Funciona em todos os menus; os textos de ajuda
+mostram os botões do controle assim que ele é usado. O layout aparece em Configurações → Controles.
+
+---
+
+## Idiomas
+
+Português e inglês. O idioma segue o do sistema na primeira vez e pode ser trocado em Configurações (menu principal).
+Os textos usam `tr\`...\`` (`src/i18n`); a chave é o texto em português e a tradução fica em `src/i18n/en.ts`.
+Um teste garante que todo texto tenha tradução.
+
+---
+
+## Versão de desktop / Steam
+
+A pasta `SystemPurge-Desktop/` empacota o jogo com Electron (saves em arquivo + Steam Cloud, conquistas, overlay,
+Rich Presence, controle/Steam Deck, demo). Veja `SystemPurge-Desktop/README.md` e o guia `SystemPurge-Desktop/steam/STEAM.md`.
+
+| Comando (na raiz) | O que faz |
+|---|---|
+| `npm run build:desktop` | build do jogo para o app de desktop |
+| `npm run build:demo` | build da demo (andares 1–10, só o Limpador) |
+| `npm run notices` | regera `public/THIRD_PARTY_NOTICES.txt` (licenças) |
 
 ---
 

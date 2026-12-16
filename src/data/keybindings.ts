@@ -1,3 +1,6 @@
+import { storage } from '../platform/storage';
+import { tr } from '../i18n';
+
 export type GameAction =
   | 'move_up' | 'move_down' | 'move_left' | 'move_right'
   | 'ability_0' | 'ability_1' | 'ability_2'
@@ -49,7 +52,7 @@ let cachedBindings: Bindings | null = null;
 export function loadBindings(): Bindings {
   if (cachedBindings) return cachedBindings;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = storage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       const b = { ...DEFAULTS };
@@ -65,12 +68,12 @@ export function loadBindings(): Bindings {
 }
 
 export function saveBindings(b: Bindings): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(b));
+  storage.setItem(STORAGE_KEY, JSON.stringify(b));
   cachedBindings = { ...b };
 }
 
 export function resetDefaults(): Bindings {
-  localStorage.removeItem(STORAGE_KEY);
+  storage.removeItem(STORAGE_KEY);
   cachedBindings = { ...DEFAULTS };
   return cachedBindings;
 }
@@ -85,6 +88,14 @@ const DOM_TO_KEY: Record<string, string> = {
   '8': 'EIGHT', '9': 'NINE',
 };
 
+/** Valor de `KeyboardEvent.key` correspondente a um nome de tecla ('UP' → 'ArrowUp', 'Q' → 'q'). */
+export function domKeyForName(name: string): string {
+  for (const [dom, n] of Object.entries(DOM_TO_KEY)) if (n === name) return dom;
+  if (name === 'ENTER') return 'Enter';
+  if (name === 'BACKSPACE') return 'Backspace';
+  return name.length === 1 ? name.toLowerCase() : name;
+}
+
 export function keyNameFromEvent(e: KeyboardEvent): string | null {
   if (DOM_TO_KEY[e.key]) return DOM_TO_KEY[e.key];
   if (e.key.length === 1) return e.key.toUpperCase();
@@ -93,7 +104,7 @@ export function keyNameFromEvent(e: KeyboardEvent): string | null {
 
 const KEY_DISPLAY: Record<string, string> = {
   UP: '\u2191', DOWN: '\u2193', LEFT: '\u2190', RIGHT: '\u2192',
-  SPACE: 'Espa\u00e7o', ESC: 'ESC', PERIOD: '.',
+  SPACE: tr`Espaço`, ESC: 'ESC', PERIOD: '.',
   ZERO: '0', ONE: '1', TWO: '2', THREE: '3',
   FOUR: '4', FIVE: '5', SIX: '6', SEVEN: '7',
   EIGHT: '8', NINE: '9',
@@ -104,26 +115,26 @@ export function displayKey(keyName: string): string {
 }
 
 const ACTION_LABELS: Record<GameAction, string> = {
-  move_up: 'Mover para cima',
-  move_down: 'Mover para baixo',
-  move_left: 'Mover para a esquerda',
-  move_right: 'Mover para a direita',
-  ability_0: 'Habilidade 1',
-  ability_1: 'Habilidade 2',
-  ability_2: 'Habilidade 3',
-  shoot_up: 'Atirar para cima',
-  shoot_down: 'Atirar para baixo',
-  shoot_left: 'Atirar para a esquerda',
-  shoot_right: 'Atirar para a direita',
-  item_0: 'Item 1',
-  item_1: 'Item 2',
-  item_2: 'Item 3',
-  item_3: 'Item 4',
-  item_4: 'Item 5',
-  item_5: 'Item 6',
-  wait: 'Aguardar turno',
-  pause: 'Pausar',
-  restart: 'Reiniciar',
+  move_up: tr`Mover para cima`,
+  move_down: tr`Mover para baixo`,
+  move_left: tr`Mover para a esquerda`,
+  move_right: tr`Mover para a direita`,
+  ability_0: tr`Habilidade 1`,
+  ability_1: tr`Habilidade 2`,
+  ability_2: tr`Habilidade 3`,
+  shoot_up: tr`Atirar para cima`,
+  shoot_down: tr`Atirar para baixo`,
+  shoot_left: tr`Atirar para a esquerda`,
+  shoot_right: tr`Atirar para a direita`,
+  item_0: tr`Item 1`,
+  item_1: tr`Item 2`,
+  item_2: tr`Item 3`,
+  item_3: tr`Item 4`,
+  item_4: tr`Item 5`,
+  item_5: tr`Item 6`,
+  wait: tr`Aguardar turno`,
+  pause: tr`Pausar`,
+  restart: tr`Reiniciar`,
 };
 
 export function actionLabel(action: GameAction): string {
